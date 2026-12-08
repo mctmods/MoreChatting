@@ -5,7 +5,10 @@
 	"client": [
 		"ChatComponentInvoker",
 		"ChatComponentMixin",
+		"ChatHoverMixin",
+		"ChatScreenMixin",
 		"ChatScrollingMixin",
+		"ChatSearchMixin",
 		"ChatTabsMixin",
 		"ChatWindowHudMixin",
 		"HudMixin",
