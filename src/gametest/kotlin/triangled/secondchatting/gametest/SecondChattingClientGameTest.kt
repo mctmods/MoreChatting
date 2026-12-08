@@ -9,6 +9,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.ChatComponent
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
+import org.polyfrost.chatting.Chatting
 import org.polyfrost.chatting.chat.ChatSearch
 import org.polyfrost.chatting.chat.ChatTabs
 import org.polyfrost.chatting.config.ChattingConfig
@@ -126,6 +127,23 @@ class SecondChattingClientGameTest : FabricClientGameTest {
                 for (i in 1..30) chat.addClientSystemMessage(Component.literal("[Party] line $i"))
                 for (i in 1..30) chat.addClientSystemMessage(Component.literal("main line $i"))
             }
+            // Chatting's chat peek scrolls both chats from the world
+            context.runOnClient<RuntimeException> {
+                ChattingConfig.chatPeek = true
+                ChattingConfig.peekScrolling = true
+                Chatting.peeking = true
+            }
+            context.input.scroll(1.0)
+            context.waitTicks(2)
+            check(scrollPos(context, main = true) > 0 && scrollPos(context, main = false) > 0) {
+                "peek scrolling scrolls both chats"
+            }
+            context.runOnClient<RuntimeException> {
+                Chatting.peeking = false
+                it.gui.hud.chat.resetChatScroll()
+            }
+            check(scrollPos(context, main = false) == 0) { "resetting the main chat resets both" }
+
             context.setScreen { ChatScreen("", false) }
             context.waitTicks(5)
             // Over the second chat, in window pixels at GUI scale 2

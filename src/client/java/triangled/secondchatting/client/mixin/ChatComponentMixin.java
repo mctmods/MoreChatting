@@ -1,11 +1,13 @@
 package triangled.secondchatting.client.mixin;
 
 import net.minecraft.ChatFormatting;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MessageSignature;
+import org.polyfrost.chatting.Chatting;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -56,6 +58,17 @@ public abstract class ChatComponentMixin {
   @Inject(method = "rescaleChat", at = @At("RETURN"))
   private void secondchatting$rescaleChat(CallbackInfo ci) {
     if (SecondChat.isMainChat(this)) SecondChat.run(() -> SecondChat.getChat().rescaleChat());
+  }
+
+  // Chatting's peek scroll only scrolls the main chat; chat screen scrolling, which picks the
+  // hovered chat, always has a screen open
+  @Inject(method = "scrollChat", at = @At("RETURN"))
+  private void secondchatting$peekScroll(int lines, CallbackInfo ci) {
+    if (SecondChat.isMainChat(this)
+        && Chatting.INSTANCE.getPeeking()
+        && Minecraft.getInstance().gui.screen() == null) {
+      SecondChat.run(() -> SecondChat.getChat().scrollChat(lines));
+    }
   }
 
   @Inject(method = "resetChatScroll", at = @At("RETURN"))
