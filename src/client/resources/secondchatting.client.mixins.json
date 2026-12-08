@@ -4,7 +4,12 @@
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"ChatComponentInvoker",
-		"ChatComponentMixin"
+		"ChatComponentMixin",
+		"ChatScrollingMixin",
+		"ChatTabsMixin",
+		"ChatWindowHudMixin",
+		"HudMixin",
+		"SmoothChatMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1
