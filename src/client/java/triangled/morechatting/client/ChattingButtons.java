@@ -1,4 +1,4 @@
-package triangled.secondchatting.client;
+package triangled.morechatting.client;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
@@ -18,7 +18,7 @@ import org.slf4j.LoggerFactory;
  * as private members, a second time for the second chat.
  */
 public final class ChattingButtons {
-  private static final Logger LOG = LoggerFactory.getLogger("SecondChatting");
+  private static final Logger LOG = LoggerFactory.getLogger("MoreChatting");
 
   private static final Method LINE_BUTTONS;
   private static final Method DRAW_TOOLTIP;

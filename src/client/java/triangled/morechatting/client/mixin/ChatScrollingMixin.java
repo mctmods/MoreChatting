@@ -1,9 +1,9 @@
-package triangled.secondchatting.client.mixin;
+package triangled.morechatting.client.mixin;
 
 import org.polyfrost.chatting.chat.ChatScrolling;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import triangled.secondchatting.client.ChattingState;
+import triangled.morechatting.client.ChattingState;
 
 @Mixin(value = ChatScrolling.class, remap = false)
 public abstract class ChatScrollingMixin implements ChattingState {
@@ -17,14 +17,14 @@ public abstract class ChatScrollingMixin implements ChattingState {
   @Shadow private static int frozen;
 
   @Override
-  public Object secondchatting$capture() {
+  public Object morechatting$capture() {
     return new Object[] {
       shouldSmooth, current, from, to, startNanos, durationMs, initialized, frozen
     };
   }
 
   @Override
-  public void secondchatting$restore(Object state) {
+  public void morechatting$restore(Object state) {
     Object[] s =
         state == null ? new Object[] {false, 0f, 0f, 0f, 0L, 0f, false, 0} : (Object[]) state;
     shouldSmooth = (boolean) s[0];

@@ -1,6 +1,6 @@
 @file:OptIn(ExperimentalDesignUiApi::class)
 
-package triangled.secondchatting.client
+package triangled.morechatting.client
 
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement

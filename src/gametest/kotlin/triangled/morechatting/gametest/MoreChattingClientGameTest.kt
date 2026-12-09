@@ -1,6 +1,6 @@
 @file:OptIn(org.polyfrost.oneconfig.api.ui.v1.ExperimentalOneConfigUiApi::class)
 
-package triangled.secondchatting.gametest
+package triangled.morechatting.gametest
 
 import com.mojang.blaze3d.platform.InputConstants
 import java.awt.image.BufferedImage
@@ -24,11 +24,11 @@ import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
 import org.polyfrost.oneconfig.api.ui.v1.page.OneConfigDestination
 import org.polyfrost.oneconfig.api.ui.v1.page.OneConfigPages
-import triangled.secondchatting.client.SecondChat
-import triangled.secondchatting.client.SecondChatHud
-import triangled.secondchatting.client.SecondChattingConfig
+import triangled.morechatting.client.MoreChattingConfig
+import triangled.morechatting.client.SecondChat
+import triangled.morechatting.client.SecondChatHud
 
-class SecondChattingClientGameTest : FabricClientGameTest {
+class MoreChattingClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
         context.runOnClient<RuntimeException> {
             // The guild rule only applies on a server at that address, never in singleplayer
@@ -39,22 +39,22 @@ class SecondChattingClientGameTest : FabricClientGameTest {
         }
 
         context.runOnClient<RuntimeException> {
-            check(SecondChattingConfig.matches("[Guild] Sam: hi", "MC.Example.org")) {
+            check(MoreChattingConfig.matches("[Guild] Sam: hi", "MC.Example.org")) {
                 "a server rule applies on servers its regex matches, ignoring case"
             }
-            check(SecondChattingConfig.matches("[Guild] Sam: hi", "example.org")) {
+            check(MoreChattingConfig.matches("[Guild] Sam: hi", "example.org")) {
                 "including its optional parts"
             }
-            check(!SecondChattingConfig.matches("[Guild] Sam: hi", "notexample.org")) {
+            check(!MoreChattingConfig.matches("[Guild] Sam: hi", "notexample.org")) {
                 "the server regex matches the whole address"
             }
-            check(!SecondChattingConfig.matches("[Trade] Bo: hi", "example.org")) {
+            check(!MoreChattingConfig.matches("[Trade] Bo: hi", "example.org")) {
                 "a rule with an invalid server regex is skipped"
             }
-            check(!SecondChattingConfig.matches("[Guild] Sam: hi", "other.org")) {
+            check(!MoreChattingConfig.matches("[Guild] Sam: hi", "other.org")) {
                 "and nowhere else"
             }
-            check(SecondChattingConfig.matches("[Party] Alex: hi", "other.org")) {
+            check(MoreChattingConfig.matches("[Party] Alex: hi", "other.org")) {
                 "a rule without a server applies everywhere"
             }
         }
@@ -88,7 +88,7 @@ class SecondChattingClientGameTest : FabricClientGameTest {
                 "a rule for another server leaves the message in main"
             }
 
-            context.takeScreenshot("secondchatting-1-hud")
+            context.takeScreenshot("morechatting-1-hud")
 
             // The second chat has no look of its own: Chatting's settings restyle both chats
             context.runOnClient<RuntimeException> {
@@ -97,7 +97,7 @@ class SecondChattingClientGameTest : FabricClientGameTest {
                 ChattingConfig.chatBackgroundColor = PolyColor.rgba(40, 60, 160, 255)
             }
             context.waitTicks(2)
-            context.takeScreenshot("secondchatting-2-chatting-style")
+            context.takeScreenshot("morechatting-2-chatting-style")
             context.runOnClient<RuntimeException> {
                 ChattingConfig.roundedChatCorners = false
                 ChattingConfig.textRenderType = 1
@@ -152,7 +152,7 @@ class SecondChattingClientGameTest : FabricClientGameTest {
             // Over the second chat, in window pixels at GUI scale 2
             context.input.setCursorPos(100.0, 150.0)
             context.waitTicks(2)
-            context.takeScreenshot("secondchatting-3-chat-open")
+            context.takeScreenshot("morechatting-3-chat-open")
             // Chatting's delete button for the hovered "[Party] line 28"
             context.input.setCursorPos(357.0, 143.0)
             context.waitTicks(2)
@@ -177,7 +177,7 @@ class SecondChattingClientGameTest : FabricClientGameTest {
             check(scrollPos(context, main = true) > 0) {
                 "scrolling elsewhere scrolls the main chat"
             }
-            context.takeScreenshot("secondchatting-4-scrolled")
+            context.takeScreenshot("morechatting-4-scrolled")
 
             // Chatting's search button, then typing into its focused search box
             context.runOnClient<RuntimeException> {
@@ -196,7 +196,7 @@ class SecondChattingClientGameTest : FabricClientGameTest {
             check(visible(context, main = true) == listOf("main line 29")) {
                 "search filters the main chat, got ${visible(context, main = true)}"
             }
-            context.takeScreenshot("secondchatting-5-search")
+            context.takeScreenshot("morechatting-5-search")
 
             // Chatting's whole chat screenshot button: left click captures the main chat, right
             // click the second one, here only "main line 29" and the wider "[Party] line 29"
@@ -218,16 +218,16 @@ class SecondChattingClientGameTest : FabricClientGameTest {
 
         context.runOnClient<RuntimeException> {
             OneConfigUI.open(
-                OneConfigDestination.ModConfig(OneConfigPages.modConfig("secondchatting.json"))
+                OneConfigDestination.ModConfig(OneConfigPages.modConfig("morechatting.json"))
             )
         }
         context.waitTicks(20)
-        context.takeScreenshot("secondchatting-6-config")
+        context.takeScreenshot("morechatting-6-config")
         context.setScreen { null }
     }
 
     private fun addRule(pattern: String, server: String = "") {
-        val rules = TreeList.of(SecondChattingConfig.tree.getProp("rules")!!)!!
+        val rules = TreeList.of(MoreChattingConfig.tree.getProp("rules")!!)!!
         check(rules.add())
         val rule = rules.tree(rules.size - 1)!!
         rule.getProp("pattern")!!.setAs(pattern)

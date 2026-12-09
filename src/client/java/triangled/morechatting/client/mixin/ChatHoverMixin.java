@@ -1,4 +1,4 @@
-package triangled.secondchatting.client.mixin;
+package triangled.morechatting.client.mixin;
 
 import net.minecraft.client.gui.components.ChatComponent;
 import org.polyfrost.chatting.chat.ChatHover;
@@ -6,8 +6,8 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import triangled.secondchatting.client.SecondChat;
-import triangled.secondchatting.client.SecondChatHud;
+import triangled.morechatting.client.SecondChat;
+import triangled.morechatting.client.SecondChatHud;
 
 /**
  * The second chat draws over the main chat, so where they overlap only the second chat is hovered:
@@ -19,7 +19,7 @@ public abstract class ChatHoverMixin {
       method = "hoveredLine(Lnet/minecraft/client/gui/components/ChatComponent;DD)I",
       at = @At("HEAD"),
       cancellable = true)
-  private static void secondchatting$secondChatOnTop(
+  private static void morechatting$secondChatOnTop(
       ChatComponent chat, double mouseX, double mouseY, CallbackInfoReturnable<Integer> cir) {
     if (!SecondChat.getActive() && SecondChatHud.isMouseOver()) cir.setReturnValue(-1);
   }

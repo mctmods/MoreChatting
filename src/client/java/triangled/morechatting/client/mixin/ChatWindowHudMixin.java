@@ -1,12 +1,12 @@
-package triangled.secondchatting.client.mixin;
+package triangled.morechatting.client.mixin;
 
 import org.polyfrost.chatting.hud.ChatWindowHud;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import triangled.secondchatting.client.SecondChat;
-import triangled.secondchatting.client.SecondChatHud;
+import triangled.morechatting.client.SecondChat;
+import triangled.morechatting.client.SecondChatHud;
 
 /**
  * Chatting moves and scales whichever chat it draws to the frame these return, and maps the mouse
@@ -16,34 +16,34 @@ import triangled.secondchatting.client.SecondChatHud;
 @Mixin(value = ChatWindowHud.Companion.class, remap = false)
 public abstract class ChatWindowHudMixin {
   @Inject(method = "isActive", at = @At("HEAD"), cancellable = true)
-  private void secondchatting$isActive(CallbackInfoReturnable<Boolean> cir) {
+  private void morechatting$isActive(CallbackInfoReturnable<Boolean> cir) {
     if (SecondChat.getActive()) cir.setReturnValue(SecondChatHud.placed() != null);
   }
 
   @Inject(method = "isEditing", at = @At("HEAD"), cancellable = true)
-  private void secondchatting$isEditing(CallbackInfoReturnable<Boolean> cir) {
+  private void morechatting$isEditing(CallbackInfoReturnable<Boolean> cir) {
     if (SecondChat.getActive()) cir.setReturnValue(SecondChatHud.isEditing());
   }
 
   @Inject(method = "shouldHideForVisibility", at = @At("HEAD"), cancellable = true)
-  private void secondchatting$shouldHide(boolean focused, CallbackInfoReturnable<Boolean> cir) {
+  private void morechatting$shouldHide(boolean focused, CallbackInfoReturnable<Boolean> cir) {
     if (SecondChat.getActive()) cir.setReturnValue(SecondChatHud.shouldHide(focused));
   }
 
   @Inject(method = "chatScale", at = @At("HEAD"), cancellable = true)
-  private void secondchatting$chatScale(CallbackInfoReturnable<Float> cir) {
+  private void morechatting$chatScale(CallbackInfoReturnable<Float> cir) {
     SecondChatHud hud = SecondChat.getActive() ? SecondChatHud.placed() : null;
     if (hud != null) cir.setReturnValue(hud.getFrameScale());
   }
 
   @Inject(method = "chatTranslateX", at = @At("HEAD"), cancellable = true)
-  private void secondchatting$chatTranslateX(CallbackInfoReturnable<Float> cir) {
+  private void morechatting$chatTranslateX(CallbackInfoReturnable<Float> cir) {
     SecondChatHud hud = SecondChat.getActive() ? SecondChatHud.placed() : null;
     if (hud != null) cir.setReturnValue(hud.getFrameX());
   }
 
   @Inject(method = "chatTranslateY", at = @At("HEAD"), cancellable = true)
-  private void secondchatting$chatTranslateY(CallbackInfoReturnable<Float> cir) {
+  private void morechatting$chatTranslateY(CallbackInfoReturnable<Float> cir) {
     SecondChatHud hud = SecondChat.getActive() ? SecondChatHud.placed() : null;
     if (hud != null) cir.setReturnValue(hud.getFrameY());
   }

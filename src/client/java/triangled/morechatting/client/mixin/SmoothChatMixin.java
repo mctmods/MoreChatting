@@ -1,4 +1,4 @@
-package triangled.secondchatting.client.mixin;
+package triangled.morechatting.client.mixin;
 
 import java.util.HashSet;
 import net.minecraft.util.FormattedCharSequence;
@@ -6,7 +6,7 @@ import org.polyfrost.chatting.chat.SmoothChat;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
-import triangled.secondchatting.client.ChattingState;
+import triangled.morechatting.client.ChattingState;
 
 @Mixin(value = SmoothChat.class, remap = false)
 public abstract class SmoothChatMixin implements ChattingState {
@@ -16,13 +16,13 @@ public abstract class SmoothChatMixin implements ChattingState {
   @Shadow @Final private static HashSet<FormattedCharSequence> newLines;
 
   @Override
-  public Object secondchatting$capture() {
+  public Object morechatting$capture() {
     return new Object[] {startNanos, durationMs, animating, new HashSet<>(newLines)};
   }
 
   @Override
   @SuppressWarnings("unchecked")
-  public void secondchatting$restore(Object state) {
+  public void morechatting$restore(Object state) {
     newLines.clear();
     if (state == null) {
       startNanos = 0L;

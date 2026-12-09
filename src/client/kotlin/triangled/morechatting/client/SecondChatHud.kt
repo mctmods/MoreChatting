@@ -1,4 +1,4 @@
-package triangled.secondchatting.client
+package triangled.morechatting.client
 
 import kotlin.math.min
 import net.minecraft.client.Minecraft

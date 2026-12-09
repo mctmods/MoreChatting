@@ -1,11 +1,11 @@
-package triangled.secondchatting.client
+package triangled.morechatting.client
 
 import net.fabricmc.api.ClientModInitializer
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 
-object SecondChattingClient : ClientModInitializer {
+object MoreChattingClient : ClientModInitializer {
     override fun onInitializeClient() {
-        SecondChattingConfig.preload()
+        MoreChattingConfig.preload()
         HudManager.register(SecondChatHud())
     }
 }

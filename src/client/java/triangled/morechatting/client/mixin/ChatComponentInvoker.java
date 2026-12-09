@@ -1,4 +1,4 @@
-package triangled.secondchatting.client.mixin;
+package triangled.morechatting.client.mixin;
 
 import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(ChatComponent.class)
 public interface ChatComponentInvoker {
   @Invoker("addMessage")
-  void secondchatting$addMessage(
+  void morechatting$addMessage(
       Component contents, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag);
 }

@@ -1,28 +1,28 @@
 {
 	"schemaVersion": 1,
-	"id": "secondchatting",
+	"id": "morechatting",
 	"version": "${version}",
-	"name": "SecondChatting",
+	"name": "MoreChatting",
 	"description": "Moves chat messages matching your regular expressions into a second Chatting chat window",
 	"authors": [
 		"Triangled"
 	],
 	"contact": {
-		"sources": "https://github.com/mctmods/SecondChatting"
+		"sources": "https://github.com/mctmods/MoreChatting"
 	},
 	"license": "CC0-1.0",
 	"environment": "client",
 	"entrypoints": {
 		"client": [
 			{
-				"value": "triangled.secondchatting.client.SecondChattingClient",
+				"value": "triangled.morechatting.client.MoreChattingClient",
 				"adapter": "kotlin"
 			}
 		]
 	},
 	"mixins": [
 		{
-			"config": "secondchatting.client.mixins.json",
+			"config": "morechatting.client.mixins.json",
 			"environment": "client"
 		}
 	],

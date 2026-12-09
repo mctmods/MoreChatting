@@ -1,4 +1,4 @@
-package triangled.secondchatting.client
+package triangled.morechatting.client
 
 import java.util.function.Supplier
 import net.minecraft.client.Minecraft
@@ -47,17 +47,17 @@ object SecondChat {
 
     private fun enter() {
         if (depth++ > 0) return
-        mainScrolling = scrolling().`secondchatting$capture`()
-        mainSmooth = smooth().`secondchatting$capture`()
-        scrolling().`secondchatting$restore`(secondScrolling)
-        smooth().`secondchatting$restore`(secondSmooth)
+        mainScrolling = scrolling().`morechatting$capture`()
+        mainSmooth = smooth().`morechatting$capture`()
+        scrolling().`morechatting$restore`(secondScrolling)
+        smooth().`morechatting$restore`(secondSmooth)
     }
 
     private fun exit() {
         if (--depth > 0) return
-        secondScrolling = scrolling().`secondchatting$capture`()
-        secondSmooth = smooth().`secondchatting$capture`()
-        scrolling().`secondchatting$restore`(mainScrolling)
-        smooth().`secondchatting$restore`(mainSmooth)
+        secondScrolling = scrolling().`morechatting$capture`()
+        secondSmooth = smooth().`morechatting$capture`()
+        scrolling().`morechatting$restore`(mainScrolling)
+        smooth().`morechatting$restore`(mainSmooth)
     }
 }

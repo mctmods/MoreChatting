@@ -1,17 +1,17 @@
 {
 	"schemaVersion": 1,
-	"id": "secondchatting-gametest",
+	"id": "morechatting-gametest",
 	"version": "1.0.0",
 	"environment": "client",
 	"entrypoints": {
 		"fabric-client-gametest": [
 			{
-				"value": "triangled.secondchatting.gametest.SecondChattingClientGameTest",
+				"value": "triangled.morechatting.gametest.MoreChattingClientGameTest",
 				"adapter": "kotlin"
 			}
 		]
 	},
 	"depends": {
-		"secondchatting": "*"
+		"morechatting": "*"
 	}
 }

@@ -1,6 +1,6 @@
 {
 	"required": true,
-	"package": "triangled.secondchatting.client.mixin",
+	"package": "triangled.morechatting.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
 		"ChatComponentInvoker",

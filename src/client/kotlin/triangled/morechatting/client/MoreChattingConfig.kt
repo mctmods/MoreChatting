@@ -1,4 +1,4 @@
-package triangled.secondchatting.client
+package triangled.morechatting.client
 
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
@@ -17,8 +17,8 @@ import org.slf4j.LoggerFactory
  * tree list entry with its own page; its values live in that page's tree, which OneConfig saves and
  * loads.
  */
-object SecondChattingConfig : Config("secondchatting.json", "SecondChatting", Category.QOL) {
-    private val log = LoggerFactory.getLogger("SecondChatting")
+object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category.QOL) {
+    private val log = LoggerFactory.getLogger("MoreChatting")
 
     private class Rule(val pattern: Pattern, val server: Pattern?)
 
