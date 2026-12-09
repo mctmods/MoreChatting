@@ -78,6 +78,8 @@ public abstract class ChatScreenMixin {
   @Inject(method = "extractRenderState", at = @At("TAIL"))
   private void secondchatting$lineButtons(
       GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
+    ChattingButtons.screenshotOnRightClick(
+        (ChatScreen) (Object) this, mouseX, mouseY, secondchatting$clicks);
     if (!SecondChatHud.isMouseOver()) return;
     ChattingButtons.draw(
         (ChatScreen) (Object) this, graphics, mouseX, mouseY, secondchatting$clicks);

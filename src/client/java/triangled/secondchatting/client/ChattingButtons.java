@@ -2,7 +2,14 @@ package triangled.secondchatting.client;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
+import java.util.List;
+import net.minecraft.client.gui.components.ChatComponent;
 import net.minecraft.client.gui.screens.ChatScreen;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
+import org.polyfrost.chatting.chat.ChatButtons;
+import org.polyfrost.chatting.chat.ChatScreenshot;
+import org.polyfrost.chatting.config.ChattingConfig;
+import org.polyfrost.chatting.mixin.ChatComponentAccessor;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -19,6 +26,7 @@ public final class ChattingButtons {
   private static final Field RIGHT_CLICKED;
   private static final Field TOOLTIP;
   private static final Field TOOLTIP_FIXED;
+  private static final Method VISIBLE_LINES;
 
   static {
     Method lineButtons = null;
@@ -38,6 +46,17 @@ public final class ChattingButtons {
       lineButtons = null;
       LOG.warn("Chatting's line buttons changed, the second chat has no copy or delete buttons", e);
     }
+    Method visibleLines = null;
+    try {
+      visibleLines =
+          ChatScreen.class.getDeclaredMethod(
+              "chatting$visibleLines", ChatComponent.class, ChatComponentAccessor.class);
+      visibleLines.setAccessible(true);
+    } catch (ReflectiveOperationException e) {
+      LOG.warn(
+          "Chatting's chat screenshot changed, right click no longer captures the second chat", e);
+    }
+    VISIBLE_LINES = visibleLines;
     LINE_BUTTONS = lineButtons;
     DRAW_TOOLTIP = drawTooltip;
     LEFT_CLICKED = left;
@@ -75,6 +94,26 @@ public final class ChattingButtons {
     } catch (ReflectiveOperationException e) {
       throw new IllegalStateException(e);
     }
+  }
+
+  /** Right clicking Chatting's whole chat screenshot button captures the second chat instead. */
+  public static void screenshotOnRightClick(
+      ChatScreen screen, int mouseX, int mouseY, boolean[] clicks) {
+    if (VISIBLE_LINES == null || clicks == null || !clicks[1]) return;
+    if (!ChattingConfig.INSTANCE.getChatScreenshot() || SecondChatHud.placed() == null) return;
+    // Where Chatting draws the rightmost global button, below the chat
+    int x = screen.width - 12;
+    int y = screen.height - 24;
+    int size = ChatButtons.BUTTON_WIDTH;
+    if (mouseX < x || mouseX > x + size || mouseY < y || mouseY > y + size) return;
+    ChatComponent chat = SecondChat.getChat();
+    SecondChat.run(() -> {
+      try {
+        ChatScreenshot.copyImage((List<GuiMessage.Line>) VISIBLE_LINES.invoke(screen, chat, chat));
+      } catch (ReflectiveOperationException e) {
+        throw new IllegalStateException(e);
+      }
+    });
   }
 
   private static void invoke(Method method, Object target, Object... args) {

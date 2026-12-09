@@ -3,6 +3,9 @@
 package triangled.secondchatting.gametest
 
 import com.mojang.blaze3d.platform.InputConstants
+import java.awt.image.BufferedImage
+import java.io.File
+import javax.imageio.ImageIO
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext
 import net.minecraft.client.Minecraft
@@ -194,6 +197,21 @@ class SecondChattingClientGameTest : FabricClientGameTest {
                 "search filters the main chat, got ${visible(context, main = true)}"
             }
             context.takeScreenshot("secondchatting-5-search")
+
+            // Chatting's whole chat screenshot button: left click captures the main chat, right
+            // click the second one, here only "main line 29" and the wider "[Party] line 29"
+            context.runOnClient<RuntimeException> {
+                ChattingConfig.chatScreenshot = true
+                ChattingConfig.copyMode = 0 // file only, no clipboard on the test machine
+            }
+            context.input.setCursorPos(840.0, 440.0)
+            context.waitTicks(2)
+            val mainShot = chatScreenshot(context, InputConstants.MOUSE_BUTTON_LEFT)
+            val secondShot = chatScreenshot(context, InputConstants.MOUSE_BUTTON_RIGHT)
+            check(secondShot.height == mainShot.height && secondShot.width > mainShot.width) {
+                "right clicking the screenshot button captures the second chat, got " +
+                    "${secondShot.width}x${secondShot.height} vs main ${mainShot.width}x${mainShot.height}"
+            }
             context.runOnClient<RuntimeException> { ChatSearch.close() }
             context.setScreen { null }
         }
@@ -228,6 +246,15 @@ class SecondChattingClientGameTest : FabricClientGameTest {
                     "${main.frameX},${main.frameY}, screen ${HudManager.guiScreenWidth}"
             }
         }
+
+    private fun chatScreenshot(context: ClientGameTestContext, button: Int): BufferedImage {
+        val dir = File("screenshots/chat")
+        val before = dir.listFiles().orEmpty().toSet()
+        context.input.pressMouse(button)
+        context.waitTicks(2)
+        val shot = dir.listFiles().orEmpty().single { it !in before }
+        return ImageIO.read(shot)
+    }
 
     private fun placeHud(context: ClientGameTestContext) =
         context.runOnClient<RuntimeException> {
