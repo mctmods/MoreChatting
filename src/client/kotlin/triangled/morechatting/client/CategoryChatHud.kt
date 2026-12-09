@@ -55,6 +55,8 @@ class CategoryChatHud :
 
     override fun update(): Boolean = false
 
+    override fun shouldShow() = MoreChattingConfig.enabled
+
     override fun hasBackground() = false
 
     override val previewsBehindMenu: Boolean

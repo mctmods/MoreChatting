@@ -12,6 +12,6 @@ import triangled.morechatting.client.CategoryTabs;
 public class ChatTabsInitMixin {
   @Inject(method = "initialize", at = @At("RETURN"))
   private void moreChatting$categoryTabs(CallbackInfo callback) {
-    CategoryTabs.rebuild();
+    CategoryTabs.chattingLoaded();
   }
 }

@@ -11,6 +11,7 @@ import org.polyfrost.oneconfig.api.config.v1.Properties
 import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Tree
 import org.polyfrost.oneconfig.api.config.v1.TreeList
+import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle
 import org.polyfrost.oneconfig.api.config.v1.hidden
 import org.polyfrost.oneconfig.api.config.v1.set
 import org.polyfrost.oneconfig.api.config.v1.switch
@@ -22,6 +23,9 @@ import org.polyfrost.oneconfig.api.config.v1.text
  * saves and loads. [CategoryTabs] puts them to use.
  */
 object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category.QOL) {
+    // @JvmField keeps this a static field, which OneConfig reads reflectively
+    @JvmField @MasterToggle var enabled = true
+
     private fun defaults() =
         DefaultCategory.all.map {
             CategoryEntry(
@@ -103,11 +107,14 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
                         this[MetaKeys.VISUALIZER] = CategoriesVisualizer()
                     }
             put(prop)
-            // Drawn as the pinned first row of the list, not as options of their own
+            // ALL is drawn as the pinned first row of the list, not as options of its own
             @Suppress("UNCHECKED_CAST")
-            for (all in listOf(hidden(ALL_ENABLED, true), hidden(ALL_NAME, "ALL"))) (all
-                    as Property<Any?>)
-                .addCallback(changed)
+            for (option in
+                listOf(
+                    getProp("enabled"),
+                    hidden(ALL_ENABLED, true),
+                    hidden(ALL_NAME, "ALL"),
+                )) (option as Property<Any?>).addCallback(changed)
             TreeList.of(prop)!!.addListener {
                 changed()
                 CategoryChats.retain(categories.map { it.id }.toSet())

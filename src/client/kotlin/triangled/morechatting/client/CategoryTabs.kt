@@ -20,20 +20,32 @@ object CategoryTabs {
 
     @Volatile private var active: List<Active> = emptyList()
 
+    // Chatting loads its chattabs.json only once, so they are kept to bring back while disabled
+    private var chattingTabs: List<ChatTab> = emptyList()
+
+    /** Right after Chatting loaded its own tabs, before they are replaced. */
+    @JvmStatic
+    fun chattingLoaded() {
+        chattingTabs = ChatTabs.tabs.toList()
+        rebuild()
+    }
+
     @JvmStatic fun rebuild() = rebuild(Minecraft.getInstance().currentServer?.ip)
 
     /** [server] is the address from the server list, null in singleplayer. */
     fun rebuild(server: String?) {
         if (MoreChattingConfig.tree == null) return
+        val enabled = MoreChattingConfig.enabled
         active =
             MoreChattingConfig.categories
-                .filter { it.enabled && appliesOn(it, server) }
+                .filter { enabled && it.enabled && appliesOn(it, server) }
                 .map { Active(it.id, it.removeFromMain, tabOf(it)) }
         // A category whose messages never reach the main chat would only have an empty tab
         val categoryTabs = active.filterNot { it.removeFromMain }.map { it.tab }
         // As in Chatting, ALL is a tab without rules, so it shows every message
         val tabs =
-            if (categoryTabs.isNotEmpty() && MoreChattingConfig.allEnabled)
+            if (!enabled) chattingTabs
+            else if (categoryTabs.isNotEmpty() && MoreChattingConfig.allEnabled)
                 listOf(tab(MoreChattingConfig.allName, true, null, "")) + categoryTabs
             else categoryTabs
         val selected = ChatTabs.currentTabs.map { it.name }.toSet()

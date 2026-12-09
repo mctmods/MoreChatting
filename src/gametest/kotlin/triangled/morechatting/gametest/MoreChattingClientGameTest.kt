@@ -216,6 +216,31 @@ class MoreChattingClientGameTest : FabricClientGameTest {
                     "ALL can be turned off"
                 }
                 MoreChattingConfig.allEnabledProp.set(true)
+                val enabled = MoreChattingConfig.tree.getProp("enabled")!!
+                enabled.setAs(false)
+                check(
+                    ChatTabs.tabs.map { tab -> tab.name } == listOf("ALL", "PARTY", "GUILD", "PM")
+                ) {
+                    "turning the mod off brings back Chatting's own tabs, got " +
+                        ChatTabs.tabs.map { tab -> tab.name }
+                }
+                check(CategoryChatHud.placedAll().isEmpty()) { "and hides every category chat" }
+                it.gui.hud.chat.addClientSystemMessage(Component.literal("[Party] Alex: off"))
+                check(
+                    (it.gui.hud.chat as ChatComponentAccessor).`chatting$getAllMessages`().any { m
+                        ->
+                        m.content().string == "[Party] Alex: off"
+                    } &&
+                        (CategoryChats.chatOf(party) as ChatComponentAccessor)
+                            .`chatting$getAllMessages`()
+                            .none { m -> m.content().string == "[Party] Alex: off" }
+                ) {
+                    "and leaves every message in the main chat"
+                }
+                enabled.setAs(true)
+                check(ChatTabs.tabs.map { tab -> tab.name } == listOf("ALL", "Alex")) {
+                    "turning it back on brings back the category tabs"
+                }
                 ChatTabs.click(ChatTabs.tabs.single { tab -> tab.name == "Alex" }, false)
                 check(ChatTabs.applyPrefix("hi") == "/msg Alex hi") {
                     "the open tab's prefix is sent"
