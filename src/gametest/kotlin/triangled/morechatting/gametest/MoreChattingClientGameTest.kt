@@ -13,10 +13,10 @@ import net.minecraft.client.gui.components.ChatComponent
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
 import org.polyfrost.chatting.Chatting
+import org.polyfrost.chatting.chat.ChatScrolling
 import org.polyfrost.chatting.chat.ChatSearch
 import org.polyfrost.chatting.chat.ChatTabs
 import org.polyfrost.chatting.config.ChattingConfig
-import org.polyfrost.chatting.hud.ChatWindowHud
 import org.polyfrost.chatting.mixin.ChatComponentAccessor
 import org.polyfrost.compose.render.PolyColor
 import org.polyfrost.oneconfig.api.config.v1.TreeList
@@ -24,49 +24,111 @@ import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
 import org.polyfrost.oneconfig.api.ui.v1.page.OneConfigDestination
 import org.polyfrost.oneconfig.api.ui.v1.page.OneConfigPages
+import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModConfigRoute
+import triangled.morechatting.client.CategoryChatHud
+import triangled.morechatting.client.CategoryChats
+import triangled.morechatting.client.CategoryTabs
 import triangled.morechatting.client.MoreChattingConfig
-import triangled.morechatting.client.SecondChat
-import triangled.morechatting.client.SecondChatHud
 
 class MoreChattingClientGameTest : FabricClientGameTest {
     override fun runTest(context: ClientGameTestContext) {
         context.runOnClient<RuntimeException> {
-            // The guild rule only applies on a server at that address, never in singleplayer
-            addRule("\\[Party\\] .*")
-            addRule("\\[Guild\\] .*", server = "(mc\\.)?example\\.org")
-            addRule("\\[Trade\\] .*", server = "[unclosed")
-            addRule("[unclosed")
+            val defaults = MoreChattingConfig.categories
+            check(defaults.map { it.name } == listOf("PARTY", "GUILD", "PM")) {
+                "the default categories are Chatting's default tabs, got ${defaults.map { it.name }}"
+            }
+            check(defaults.map { it.prefix } == listOf("/pc ", "/gc ", "/r ")) {
+                "with Chatting's chat prefixes, got ${defaults.map { it.prefix }}"
+            }
+            check(ChatTabs.tabs.isEmpty()) {
+                "off Hypixel no category applies, so there is no ALL tab either, got " +
+                    ChatTabs.tabs.map { it.name }
+            }
+            CategoryTabs.rebuild("MC.Hypixel.net")
+            check(ChatTabs.tabs.map { it.name } == listOf("ALL", "PARTY", "GUILD", "PM")) {
+                "on Hypixel they replace Chatting's own tabs, got ${ChatTabs.tabs.map { it.name }}"
+            }
+            // Hypixel sends these with legacy color codes in the text
+            check(matching("§9Party §8> §bAlex§f: hi") == listOf("PARTY")) {
+                "PARTY matches Hypixel party chat by its color codes"
+            }
+            check(matching("§2Guild > §bSam§f: hi") == listOf("GUILD")) {
+                "GUILD matches without color codes"
+            }
+            check(matching("§dFrom §bKim§f: §rhey") == listOf("PM")) {
+                "PM matches private messages"
+            }
+            check(matching("Party > not colored").isEmpty()) {
+                "PARTY needs the color codes"
+            }
+            CategoryTabs.rebuild(null)
         }
 
         context.runOnClient<RuntimeException> {
-            check(MoreChattingConfig.matches("[Guild] Sam: hi", "MC.Example.org")) {
-                "a server rule applies on servers its regex matches, ignoring case"
+            val list = TreeList.of(MoreChattingConfig.tree.getProp("categories")!!)!!
+            while (list.size > 0) list.remove(0)
+            party =
+                addCategory(
+                    "Party",
+                    "\\[Party\\] .*",
+                    "[unclosed",
+                    prefix = "/pc ",
+                    removeFromMain = true,
+                )
+            // Only applies on a server at that address, never in singleplayer
+            addCategory("Guild", "\\[Guild\\] .*", server = "(mc\\.)?example\\.org")
+            addCategory("Trade", "\\[Trade\\] .*", server = "[unclosed")
+            alex = addCategory("Alex", ".*Alex.*", prefix = "/msg Alex ")
+            addCategory("Shout", "\\[Shout\\] .*", removeFromMain = true)
+            addCategory("Off", "hello main", enabled = false)
+        }
+
+        context.runOnClient<RuntimeException> {
+            fun on(server: String?, text: String): List<String> {
+                CategoryTabs.rebuild(server)
+                return matching(text)
             }
-            check(MoreChattingConfig.matches("[Guild] Sam: hi", "example.org")) {
+            check(on("MC.Example.org", "[Guild] Sam: hi") == listOf("Guild")) {
+                "a category's server regex matches the address, ignoring case"
+            }
+            check(on("example.org", "[Guild] Sam: hi") == listOf("Guild")) {
                 "including its optional parts"
             }
-            check(!MoreChattingConfig.matches("[Guild] Sam: hi", "notexample.org")) {
+            check(on("notexample.org", "[Guild] Sam: hi").isEmpty()) {
                 "the server regex matches the whole address"
             }
-            check(!MoreChattingConfig.matches("[Trade] Bo: hi", "example.org")) {
-                "a rule with an invalid server regex is skipped"
+            check(on("example.org", "[Trade] Bo: hi").isEmpty()) {
+                "a category with an invalid server regex is skipped"
             }
-            check(!MoreChattingConfig.matches("[Guild] Sam: hi", "other.org")) {
-                "and nowhere else"
+            check(on(null, "[Guild] Sam: hi").isEmpty()) { "and never singleplayer" }
+            check(matching("[Party] Alex: hi") == listOf("Party", "Alex")) {
+                "a message belongs to every matching category"
             }
-            check(MoreChattingConfig.matches("[Party] Alex: hi", "other.org")) {
-                "a rule without a server applies everywhere"
-            }
+            check(matching("hello main").isEmpty()) { "a disabled category is ignored" }
         }
 
         context.worldBuilder().create().use { world ->
             world.connection.waitForChunksRender()
             context.waitTicks(5)
-            checkDefaultPosition(context)
+            context.runOnClient<RuntimeException> {
+                check(CategoryChatHud.placedAll().isEmpty()) { "no chat shows by default" }
+            }
             // Narrow enough that both chats stay clear of the OneConfig welcome toast
             context.runOnClient<RuntimeException> { it.options.chatWidth().set(0.4) }
             context.waitTicks(2) // the HUD frame picks up the new chat width before it is placed
             placeHud(context)
+            context.runOnClient<RuntimeException> {
+                // A second chat in the top right, clear of the first and of the welcome toast
+                val hud =
+                    (HudManager.getProvider(CategoryChatHud::class.java)!!.make(null)
+                            as CategoryChatHud)
+                        .apply {
+                            hidden = false
+                            chatCategory = alex
+                        }
+                        .also(HudManager::addInstance)
+                hud.setAbsolutePosition(HudManager.guiScreenWidth - hud.scaledWidth, 4f)
+            }
 
             context.runOnClient<RuntimeException> {
                 val chat = it.gui.hud.chat
@@ -74,23 +136,56 @@ class MoreChattingClientGameTest : FabricClientGameTest {
                 chat.addClientSystemMessage(Component.literal("[Party] Alex: hi"))
                 chat.addClientSystemMessage(Component.literal("not [Party] at the start"))
                 chat.addClientSystemMessage(Component.literal("[Guild] Sam: elsewhere"))
+                chat.addClientSystemMessage(Component.literal("[Shout] Kim: no HUD"))
+                chat.addClientSystemMessage(Component.literal("Alex waves"))
             }
             context.waitTicks(2)
 
-            check(texts(context, main = false) == listOf("[Party] Alex: hi")) {
-                "second chat holds only the matching message, got ${texts(context, main = false)}"
+            check(texts(context, party) == listOf("[Party] Alex: hi")) {
+                "the category's chat holds its message, got ${texts(context, party)}"
             }
-            check("[Party] Alex: hi" !in texts(context, main = true)) {
-                "matching message left the main chat, got ${texts(context, main = true)}"
+            check(texts(context, alex) == listOf("Alex waves", "[Party] Alex: hi")) {
+                "so does every other matching category's, got ${texts(context, alex)}"
             }
-            check("hello main" in texts(context, main = true)) { "other messages stay in main" }
-            check("[Guild] Sam: elsewhere" in texts(context, main = true)) {
-                "a rule for another server leaves the message in main"
+            check("[Party] Alex: hi" !in texts(context, null)) {
+                "one matching category removing it takes it out of the main chat"
+            }
+            check("Alex waves" in texts(context, null)) {
+                "a category that keeps its messages in main leaves them there"
+            }
+            check("[Shout] Kim: no HUD" !in texts(context, null)) {
+                "removing works without a chat window too"
+            }
+            check("hello main" in texts(context, null)) { "other messages stay in main" }
+            check("[Guild] Sam: elsewhere" in texts(context, null)) {
+                "a category for another server leaves the message in main"
             }
 
             context.takeScreenshot("morechatting-1-hud")
 
-            // The second chat has no look of its own: Chatting's settings restyle both chats
+            val both = listOf(party, alex).sorted().joinToString(",")
+            val alexHud =
+                context.computeOnClient<CategoryChatHud, RuntimeException> {
+                    CategoryChatHud.placedAll().single { hud -> hud.chatKey == alex }
+                }
+            context.runOnClient<RuntimeException> {
+                alexHud.chatCategory = "$party,$alex"
+                val chat = it.gui.hud.chat
+                chat.addClientSystemMessage(Component.literal("[Party] Alex: both"))
+                chat.addClientSystemMessage(Component.literal("[Party] Sam: party only"))
+                chat.addClientSystemMessage(Component.literal("Alex: alex only"))
+            }
+            context.waitTicks(2)
+            check(
+                texts(context, both) ==
+                    listOf("Alex: alex only", "[Party] Sam: party only", "[Party] Alex: both")
+            ) {
+                "a HUD showing several categories gets each of their messages once, got " +
+                    texts(context, both)
+            }
+            context.runOnClient<RuntimeException> { alexHud.chatCategory = alex }
+
+            // Category chats have no look of their own: Chatting's settings restyle every chat
             context.runOnClient<RuntimeException> {
                 ChattingConfig.roundedChatCorners = true
                 ChattingConfig.textRenderType = 0
@@ -107,9 +202,41 @@ class MoreChattingClientGameTest : FabricClientGameTest {
             context.runOnClient<RuntimeException> {
                 ChattingConfig.hypixelOnlyChatTabs = false
                 ChattingConfig.chatTabs = true
-                check(SecondChat.call { !ChatTabs.shouldFilter() }) {
-                    "tabs never filter the second chat"
+                val hud = CategoryChatHud.placedAll().first()
+                check(CategoryChats.call(hud) { !ChatTabs.shouldFilter() }) {
+                    "tabs never filter category chats"
                 }
+                val names = ChatTabs.tabs.map { it.name }
+                check(names == listOf("ALL", "Alex")) {
+                    "the tabs are ALL and the categories that apply here and keep messages in " +
+                        "main, got $names"
+                }
+                MoreChattingConfig.allEnabledProp.set(false)
+                check(ChatTabs.tabs.map { tab -> tab.name } == listOf("Alex")) {
+                    "ALL can be turned off"
+                }
+                MoreChattingConfig.allEnabledProp.set(true)
+                ChatTabs.click(ChatTabs.tabs.single { tab -> tab.name == "Alex" }, false)
+                check(ChatTabs.applyPrefix("hi") == "/msg Alex hi") {
+                    "the open tab's prefix is sent"
+                }
+                val chat = it.gui.hud.chat
+                chat.addClientSystemMessage(Component.literal("Alex tabbed"))
+                chat.addClientSystemMessage(Component.literal("main tabbed"))
+            }
+            context.waitTicks(2)
+            check(
+                "Alex tabbed" in visible(context, null) && "main tabbed" !in visible(context, null)
+            ) {
+                "the Alex tab shows only Alex messages, got ${visible(context, null)}"
+            }
+            context.setScreen { ChatScreen("", false) }
+            context.waitTicks(5)
+            context.takeScreenshot("morechatting-tabs")
+            context.setScreen { null }
+            context.runOnClient<RuntimeException> {
+                ChattingConfig.hypixelOnlyChatTabs = true
+                ChatTabs.refresh()
             }
 
             context.runOnClient<RuntimeException> {
@@ -122,8 +249,8 @@ class MoreChattingClientGameTest : FabricClientGameTest {
                 }
             }
             context.waitTicks(2)
-            val spam = texts(context, main = false).filter { it.contains("[Party] spam") }
-            check(spam.size == 1) { "ChatTweaks compacts in the second chat, got $spam" }
+            val spam = texts(context, party).filter { it.contains("[Party] spam") }
+            check(spam.size == 1) { "ChatTweaks compacts in category chats, got $spam" }
 
             context.runOnClient<RuntimeException> {
                 val chat = it.gui.hud.chat
@@ -138,18 +265,18 @@ class MoreChattingClientGameTest : FabricClientGameTest {
             }
             context.input.scroll(1.0)
             context.waitTicks(2)
-            check(scrollPos(context, main = true) > 0 && scrollPos(context, main = false) > 0) {
+            check(scrollPos(context, null) > 0 && scrollPos(context, party) > 0) {
                 "peek scrolling scrolls both chats"
             }
             context.runOnClient<RuntimeException> {
                 Chatting.peeking = false
                 it.gui.hud.chat.resetChatScroll()
             }
-            check(scrollPos(context, main = false) == 0) { "resetting the main chat resets both" }
+            check(scrollPos(context, party) == 0) { "resetting the main chat resets both" }
 
             context.setScreen { ChatScreen("", false) }
             context.waitTicks(5)
-            // Over the second chat, in window pixels at GUI scale 2
+            // Over the party chat, in window pixels at GUI scale 2
             context.input.setCursorPos(100.0, 150.0)
             context.waitTicks(2)
             context.takeScreenshot("morechatting-3-chat-open")
@@ -158,24 +285,33 @@ class MoreChattingClientGameTest : FabricClientGameTest {
             context.waitTicks(2)
             context.input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT)
             context.waitTicks(2)
-            check("[Party] line 28" !in texts(context, main = false)) {
-                "the delete button removes the line from the second chat"
+            check("[Party] line 28" !in texts(context, party)) {
+                "the delete button removes the line from the party chat"
             }
-            check("main line 28" in texts(context, main = true)) {
+            check("main line 28" in texts(context, null)) {
                 "and leaves the main chat alone"
             }
             context.input.setCursorPos(100.0, 150.0)
             context.input.scroll(1.0)
             context.waitTicks(2)
-            check(scrollPos(context, main = false) > 0) {
-                "scrolling over it scrolls the second chat"
+            check(scrollPos(context, party) > 0) {
+                "scrolling over it scrolls the party chat"
             }
-            check(scrollPos(context, main = true) == 0) { "the main chat stays put" }
+            check(scrollPos(context, null) == 0) { "the main chat stays put" }
             context.input.setCursorPos(100.0, 400.0)
             context.input.scroll(1.0)
             context.waitTicks(2)
-            check(scrollPos(context, main = true) > 0) {
+            check(scrollPos(context, null) > 0) {
                 "scrolling elsewhere scrolls the main chat"
+            }
+            context.runOnClient<RuntimeException> {
+                val mainPos = ChatScrolling.pos()
+                CategoryChats.call(CategoryChatHud.placedAll().first()) {
+                    ChatScrolling.step(mainPos + 5)
+                }
+                check(ChatScrolling.pos() == mainPos) {
+                    "a category chat's scroll animation leaves the main chat's alone"
+                }
             }
             context.takeScreenshot("morechatting-4-scrolled")
 
@@ -190,28 +326,40 @@ class MoreChattingClientGameTest : FabricClientGameTest {
             }
             context.input.typeChars("line 29")
             context.waitTicks(2)
-            check(visible(context, main = false) == listOf("[Party] line 29")) {
-                "search filters the second chat, got ${visible(context, main = false)}"
+            check(visible(context, party) == listOf("[Party] line 29")) {
+                "search filters the party chat, got ${visible(context, party)}"
             }
-            check(visible(context, main = true) == listOf("main line 29")) {
-                "search filters the main chat, got ${visible(context, main = true)}"
+            check(visible(context, null) == listOf("main line 29")) {
+                "search filters the main chat, got ${visible(context, null)}"
             }
             context.takeScreenshot("morechatting-5-search")
 
-            // Chatting's whole chat screenshot button: left click captures the main chat, right
-            // click the second one, here only "main line 29" and the wider "[Party] line 29"
+            // Chatting's whole chat screenshot button captures every chat with visible lines: here
+            // "main line 29" and the wider "[Party] line 29", but not the Alex chat, which search
+            // empties
             context.runOnClient<RuntimeException> {
                 ChattingConfig.chatScreenshot = true
                 ChattingConfig.copyMode = 0 // file only, no clipboard on the test machine
             }
             context.input.setCursorPos(840.0, 440.0)
             context.waitTicks(2)
-            val mainShot = chatScreenshot(context, InputConstants.MOUSE_BUTTON_LEFT)
-            val secondShot = chatScreenshot(context, InputConstants.MOUSE_BUTTON_RIGHT)
-            check(secondShot.height == mainShot.height && secondShot.width > mainShot.width) {
-                "right clicking the screenshot button captures the second chat, got " +
-                    "${secondShot.width}x${secondShot.height} vs main ${mainShot.width}x${mainShot.height}"
+            val shots = chatScreenshots(context).sortedBy { it.width }
+            check(
+                shots.size == 2 &&
+                    shots[0].height == shots[1].height &&
+                    shots[1].width > shots[0].width
+            ) {
+                "the screenshot button captures the main and the party chat, got " +
+                    shots.joinToString { "${it.width}x${it.height}" }
             }
+            // Clipboard only: the main chat goes to the clipboard, the party chat still to a file
+            context.runOnClient<RuntimeException> { ChattingConfig.copyMode = 1 }
+            val fileShots = chatScreenshots(context)
+            check(fileShots.singleOrNull()?.width == shots[1].width) {
+                "only category chats are kept out of the clipboard, got " +
+                    fileShots.joinToString { "${it.width}x${it.height}" }
+            }
+            context.runOnClient<RuntimeException> { ChattingConfig.copyMode = 0 }
             context.runOnClient<RuntimeException> { ChatSearch.close() }
             context.setScreen { null }
         }
@@ -221,60 +369,77 @@ class MoreChattingClientGameTest : FabricClientGameTest {
                 OneConfigDestination.ModConfig(OneConfigPages.modConfig("morechatting.json"))
             )
         }
-        context.waitTicks(20)
+        context.waitTicks(200) // until the screenshot notifications are gone
         context.takeScreenshot("morechatting-6-config")
+        context.runOnClient<RuntimeException> {
+            @Suppress("DEPRECATION")
+            OneConfigUI.open(ModConfigRoute(MoreChattingConfig.id, submenu = "categories[0]"))
+        }
+        context.waitTicks(20)
+        context.takeScreenshot("morechatting-7-rules")
         context.setScreen { null }
     }
 
-    private fun addRule(pattern: String, server: String = "") {
-        val rules = TreeList.of(MoreChattingConfig.tree.getProp("rules")!!)!!
-        check(rules.add())
-        val rule = rules.tree(rules.size - 1)!!
-        rule.getProp("pattern")!!.setAs(pattern)
-        rule.getProp("server")!!.setAs(server)
-    }
+    private lateinit var party: String
+    private lateinit var alex: String
 
-    /** Chatting's default chat spot, but flush with the right edge of the screen. */
-    private fun checkDefaultPosition(context: ClientGameTestContext) =
-        context.runOnClient<RuntimeException> {
-            val hud = checkNotNull(SecondChatHud.placed()) { "the second chat shows by default" }
-            val main = ChatWindowHud.instance!!
-            val right = hud.frameX + hud.scaledWidth
-            check(right == HudManager.guiScreenWidth && hud.frameY == main.frameY) {
-                "second chat sits right aligned at the main chat's height, got " +
-                    "${hud.frameX},${hud.frameY} ${hud.scaledWidth}x${hud.scaledHeight}, main " +
-                    "${main.frameX},${main.frameY}, screen ${HudManager.guiScreenWidth}"
-            }
+    private fun matching(text: String): List<String> =
+        CategoryTabs.matching(Component.literal(text)).map {
+            MoreChattingConfig.category(it.id)!!.name
         }
 
-    private fun chatScreenshot(context: ClientGameTestContext, button: Int): BufferedImage {
+    private fun addCategory(
+        name: String,
+        vararg rules: String,
+        server: String = "",
+        prefix: String = "",
+        removeFromMain: Boolean = false,
+        enabled: Boolean = true,
+    ): String {
+        val list = TreeList.of(MoreChattingConfig.tree.getProp("categories")!!)!!
+        check(list.add())
+        val tree = list.tree(list.size - 1)!!
+        val category = MoreChattingConfig.CategorySlot(tree)
+        category.nameProp.set(name)
+        category.rulesProp.set(arrayOf(*rules))
+        tree.getProp("server")!!.setAs(server)
+        tree.getProp("prefix")!!.setAs(prefix)
+        tree.getProp("removeFromMain")!!.setAs(removeFromMain)
+        category.enabledProp.set(enabled)
+        return category.id
+    }
+
+    private fun chatScreenshots(context: ClientGameTestContext): List<BufferedImage> {
         val dir = File("screenshots/chat")
         val before = dir.listFiles().orEmpty().toSet()
-        context.input.pressMouse(button)
-        context.waitTicks(2)
-        val shot = dir.listFiles().orEmpty().single { it !in before }
-        return ImageIO.read(shot)
+        context.input.pressMouse(InputConstants.MOUSE_BUTTON_LEFT)
+        context.waitTicks(5) // each capture is read back from the GPU a few frames later
+        return dir.listFiles().orEmpty().filter { it !in before }.map(ImageIO::read)
     }
 
     private fun placeHud(context: ClientGameTestContext) =
         context.runOnClient<RuntimeException> {
             val hud =
-                SecondChatHud.placed()
-                    ?: HudManager.getProvider(SecondChatHud::class.java)!!.make(null)
+                CategoryChatHud.placedAll().firstOrNull()
+                    ?: HudManager.getProvider(CategoryChatHud::class.java)!!.make(null)
                         .apply { hidden = false }
                         .also(HudManager::addInstance)
             hud.setAbsolutePosition(0f, 4f)
         }
 
-    private fun scrollPos(context: ClientGameTestContext, main: Boolean): Int =
+    /** The main chat for a null [category]. */
+    private fun chatOf(mc: Minecraft, category: String?): ChatComponent =
+        if (category == null) mc.gui.hud.chat else CategoryChats.chatOf(category)
+
+    private fun scrollPos(context: ClientGameTestContext, category: String?): Int =
         context.computeOnClient<Int, RuntimeException> {
-            val chat: ChatComponent = if (main) it.gui.hud.chat else SecondChat.chat
+            val chat = chatOf(it, category)
             (chat as ChatComponentAccessor).`chatting$getScrollbarPos`()
         }
 
-    private fun visible(context: ClientGameTestContext, main: Boolean): List<String> =
+    private fun visible(context: ClientGameTestContext, category: String?): List<String> =
         context.computeOnClient<List<String>, RuntimeException> {
-            val chat: ChatComponent = if (main) it.gui.hud.chat else SecondChat.chat
+            val chat = chatOf(it, category)
             (chat as ChatComponentAccessor).`chatting$getTrimmedMessages`().map { line ->
                 val text = StringBuilder()
                 line.content().accept { _, _, codePoint ->
@@ -284,9 +449,9 @@ class MoreChattingClientGameTest : FabricClientGameTest {
             }
         }
 
-    private fun texts(context: ClientGameTestContext, main: Boolean): List<String> =
+    private fun texts(context: ClientGameTestContext, category: String?): List<String> =
         context.computeOnClient<List<String>, RuntimeException> {
-            val chat: ChatComponent = if (main) it.gui.hud.chat else SecondChat.chat
+            val chat = chatOf(it, category)
             (chat as ChatComponentAccessor).`chatting$getAllMessages`().map { m ->
                 m.content().string
             }

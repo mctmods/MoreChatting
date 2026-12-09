@@ -3,7 +3,7 @@
 	"id": "morechatting",
 	"version": "${version}",
 	"name": "MoreChatting",
-	"description": "Moves chat messages matching your regular expressions into a second Chatting chat window",
+	"description": "Customizable chat tabs and additional chat windows for Chatting",
 	"authors": [
 		"Triangled"
 	],
@@ -23,6 +23,10 @@
 	"mixins": [
 		{
 			"config": "morechatting.client.mixins.json",
+			"environment": "client"
+		},
+		{
+			"config": "morechatting.optional.mixins.json",
 			"environment": "client"
 		}
 	],

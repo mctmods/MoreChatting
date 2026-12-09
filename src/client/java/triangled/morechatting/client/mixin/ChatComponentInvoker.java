@@ -11,6 +11,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 @Mixin(ChatComponent.class)
 public interface ChatComponentInvoker {
   @Invoker("addMessage")
-  void morechatting$addMessage(
+  void moreChatting$addMessage(
       Component contents, MessageSignature signature, GuiMessageSource source, GuiMessageTag tag);
 }

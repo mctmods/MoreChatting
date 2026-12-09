@@ -5,14 +5,10 @@
 	"client": [
 		"ChatComponentInvoker",
 		"ChatComponentMixin",
-		"ChatHoverMixin",
 		"ChatScreenMixin",
-		"ChatScrollingMixin",
-		"ChatSearchMixin",
-		"ChatTabsMixin",
+		"ChatTabsInitMixin",
 		"ChatWindowHudMixin",
-		"HudMixin",
-		"SmoothChatMixin"
+		"HudMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

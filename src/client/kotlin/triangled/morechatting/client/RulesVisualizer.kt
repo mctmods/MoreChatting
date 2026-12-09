@@ -12,7 +12,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -21,6 +20,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.unit.dp
+import java.util.concurrent.atomic.AtomicInteger
+import java.util.function.Predicate
 import org.polyfrost.design.ui.ExperimentalDesignUiApi
 import org.polyfrost.design.ui.components.ControlSize
 import org.polyfrost.design.ui.components.ControlStyle
@@ -33,41 +34,45 @@ import org.polyfrost.design.ui.components.reorderItem
 import org.polyfrost.design.ui.components.withItemMoved
 import org.polyfrost.design.ui.theme.PolyTheme
 import org.polyfrost.oneconfig.api.config.v1.Property
-import org.polyfrost.oneconfig.api.config.v1.TreeList
 import org.polyfrost.oneconfig.api.config.v1.Visualizer
 
-/**
- * Draws each rule as one row, pattern then server, on the config's own page; OneConfig's tree list
- * still holds, saves and loads the rules.
- */
+/** One category's rules, one regular expression per row. */
 class RulesVisualizer : Visualizer {
     @Composable
     override fun visualize(prop: Property<*>) {
-        @Suppress("UNCHECKED_CAST") val list = TreeList.of(prop) as TreeList<Any?>
-        // The entries themselves key the rows: the tree list keeps each one through moves
-        var order by remember(list) { mutableStateOf(list.entries()) }
-        DisposableEffect(list) {
-            val listener = Runnable { order = list.entries() }
-            list.addListener(listener)
-            onDispose { list.removeListener(listener) }
+        @Suppress("UNCHECKED_CAST") val rulesProp = prop as Property<Array<String>>
+        val nextKey = remember(rulesProp) { AtomicInteger() }
+        fun keyed(raws: List<String>) = raws.map { ListRow(nextKey.getAndIncrement(), it) }
+        var rows by
+            remember(rulesProp) { mutableStateOf(keyed(rulesProp.get().orEmpty().toList())) }
+        DisposableEffect(rulesProp) {
+            val listener =
+                Predicate<Array<String>> { values ->
+                    if (values.orEmpty().toList() != rows.map { it.raw })
+                        rows = keyed(values.orEmpty().toList())
+                    false
+                }
+            rulesProp.addCallback(listener)
+            onDispose { rulesProp.removeCallback(listener) }
         }
+        fun set(list: List<ListRow>) {
+            rows = list
+            rulesProp.set(list.map { it.raw }.toTypedArray())
+        }
+        // A drag moves the rows on screen and saves the order once let go, as OneConfig's own lists
+        // do
         val reorder =
             rememberReorderState(
                 Orientation.Vertical,
-                { from, to -> order.withItemMoved(from, to)?.let { order = it } },
-                { if (order != list.entries()) list.replace(order) },
+                { from, to -> rows.withItemMoved(from, to)?.let { rows = it } },
+                { if (rows.map { it.raw } != rulesProp.get().orEmpty().toList()) set(rows) },
             )
         val handleColor = PolyTheme.current.textColorSecondary
-        version // redraw when a field changes
         Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            order.forEachIndexed { index, entry ->
-                val tree = list.treeOf(entry) ?: return@forEachIndexed
-                @Suppress("UNCHECKED_CAST")
-                val pattern = tree.getProp("pattern") as Property<String>
-                @Suppress("UNCHECKED_CAST") val server = tree.getProp("server") as Property<String>
-                key(entry) {
+            rows.forEachIndexed { index, row ->
+                key(row.key) {
                     Row(
-                        Modifier.fillMaxWidth().reorderItem(reorder, entry as Any, index, false),
+                        Modifier.fillMaxWidth().reorderItem(reorder, row.key, index, false),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -76,24 +81,24 @@ class RulesVisualizer : Visualizer {
                             "Drag to reorder",
                             Modifier.size(16.dp)
                                 .pointerHoverIcon(PointerIcon.Hand)
-                                .reorderHandle(reorder, entry),
+                                .reorderHandle(reorder, row.key),
                             tint = handleColor,
                         )
                         TextField(
-                            pattern.get().orEmpty(),
-                            pattern::set,
-                            Modifier.weight(2f),
-                            placeholder = "Message regex, e.g. \\[Party\\] .*",
-                        )
-                        TextField(
-                            server.get().orEmpty(),
-                            server::set,
+                            row.raw,
+                            { value ->
+                                set(
+                                    rows.toMutableList().apply {
+                                        this[index] = row.copy(raw = value)
+                                    }
+                                )
+                            },
                             Modifier.weight(1f),
-                            placeholder = "Server IP regex (any)",
+                            placeholder = "Message regex, e.g. \\[Party\\] .*",
                         )
                         TextButton(
                             "Delete",
-                            { list.remove(list.indexOf(entry)) },
+                            { set(rows.filterIndexed { i, _ -> i != index }) },
                             style = ControlStyle.Danger,
                             size = ControlSize.Compact,
                         )
@@ -101,17 +106,15 @@ class RulesVisualizer : Visualizer {
                 }
             }
             TextButton(
-                "+ New pattern",
-                { list.add() },
+                "+ New rule",
+                { set(rows + keyed(listOf(""))) },
                 Modifier.fillMaxWidth(),
                 size = ControlSize.Compact,
                 fillWidth = true,
             )
         }
     }
-
-    companion object {
-        /** Bumped on every field change, since property values are not Compose state. */
-        var version by mutableIntStateOf(0)
-    }
 }
+
+/** One row of the list; [key] follows it through moves, since two rows may hold the same rule. */
+private data class ListRow(val key: Int, val raw: String)

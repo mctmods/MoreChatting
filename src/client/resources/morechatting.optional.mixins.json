@@ -1,0 +1,18 @@
+{
+	"required": false,
+	"package": "triangled.morechatting.client.mixin.optional",
+	"compatibilityLevel": "JAVA_25",
+	"client": [
+		"ChatHoverMixin",
+		"ChatScreenshotMixin",
+		"ChatScreenshotModernMixin",
+		"ChatSearchMixin",
+		"ChatTabsMixin"
+	],
+	"injectors": {
+		"defaultRequire": 0
+	},
+	"overwrites": {
+		"requireAnnotations": true
+	}
+}

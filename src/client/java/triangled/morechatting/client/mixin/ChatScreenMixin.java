@@ -13,15 +13,15 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import triangled.morechatting.client.CategoryChatHud;
+import triangled.morechatting.client.CategoryChats;
 import triangled.morechatting.client.ChattingButtons;
-import triangled.morechatting.client.SecondChat;
-import triangled.morechatting.client.SecondChatHud;
 
 // Priority above Chatting's so the TAIL button pass runs after Chatting's own one, and the wrapped
 // mouseClicked includes Chatting's click handling.
 @Mixin(value = ChatScreen.class, priority = 1100)
-public abstract class ChatScreenMixin {
-  @Unique private boolean[] morechatting$clicks;
+public class ChatScreenMixin {
+  @Unique private boolean[] moreChatting$clicks;
 
   @WrapOperation(
       method = "extractRenderState",
@@ -30,7 +30,7 @@ public abstract class ChatScreenMixin {
               value = "INVOKE",
               target =
                   "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V"))
-  private void morechatting$extractSecondChat(
+  private void moreChatting$extractCategoryChats(
       ChatComponent chat,
       GuiGraphicsExtractor graphics,
       Font font,
@@ -41,10 +41,8 @@ public abstract class ChatScreenMixin {
       boolean changeCursor,
       Operation<Void> original) {
     original.call(chat, graphics, font, ticks, mouseX, mouseY, mode, changeCursor);
-    if (SecondChatHud.placed() == null) return;
-    SecondChat.run(() ->
-        original.call(
-            SecondChat.getChat(), graphics, font, ticks, mouseX, mouseY, mode, changeCursor));
+    CategoryChats.forEachPlaced(
+        c -> original.call(c, graphics, font, ticks, mouseX, mouseY, mode, changeCursor));
   }
 
   @WrapOperation(
@@ -53,34 +51,38 @@ public abstract class ChatScreenMixin {
           @At(
               value = "INVOKE",
               target = "Lnet/minecraft/client/gui/components/ChatComponent;scrollChat(I)V"))
-  private void morechatting$scrollHoveredChat(
+  private void moreChatting$scrollHoveredChat(
       ChatComponent chat, int lines, Operation<Void> original) {
-    if (SecondChatHud.isMouseOver()) {
-      SecondChat.run(() -> original.call(SecondChat.getChat(), lines));
+    CategoryChatHud hovered = CategoryChatHud.hovered();
+    if (hovered != null) {
+      CategoryChats.run(hovered, c -> original.call(c, lines));
     } else {
       original.call(chat, lines);
     }
   }
 
   @WrapMethod(method = "mouseClicked")
-  private boolean morechatting$clickHoveredChat(
+  private boolean moreChatting$clickHoveredChat(
       MouseButtonEvent event, boolean doubleClick, Operation<Boolean> original) {
-    if (!SecondChatHud.isMouseOver()) return original.call(event, doubleClick);
-    return SecondChat.call(() -> original.call(event, doubleClick));
+    CategoryChatHud hovered = CategoryChatHud.hovered();
+    if (hovered == null) return original.call(event, doubleClick);
+    return CategoryChats.call(hovered, () -> original.call(event, doubleClick));
   }
 
   @Inject(method = "extractRenderState", at = @At("HEAD"))
-  private void morechatting$latchClicks(
-      GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-    morechatting$clicks = ChattingButtons.clicks((ChatScreen) (Object) this);
+  private void moreChatting$latchClicks(
+      GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo callback) {
+    moreChatting$clicks = ChattingButtons.clicks((ChatScreen) (Object) this);
   }
 
   @Inject(method = "extractRenderState", at = @At("TAIL"))
-  private void morechatting$lineButtons(
-      GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo ci) {
-    ChattingButtons.screenshotOnRightClick(
-        (ChatScreen) (Object) this, mouseX, mouseY, morechatting$clicks);
-    if (!SecondChatHud.isMouseOver()) return;
-    ChattingButtons.draw((ChatScreen) (Object) this, graphics, mouseX, mouseY, morechatting$clicks);
+  private void moreChatting$lineButtons(
+      GuiGraphicsExtractor graphics, int mouseX, int mouseY, float delta, CallbackInfo callback) {
+    ChatScreen screen = (ChatScreen) (Object) this;
+    ChattingButtons.screenshotAll(screen, mouseX, mouseY, moreChatting$clicks);
+    CategoryChatHud hovered = CategoryChatHud.hovered();
+    if (hovered != null) {
+      ChattingButtons.draw(screen, hovered, graphics, mouseX, mouseY, moreChatting$clicks);
+    }
   }
 }
