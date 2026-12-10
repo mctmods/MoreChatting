@@ -63,7 +63,7 @@ class CategoriesVisualizer : Visualizer {
       rememberReorderState(
         Orientation.Vertical,
         { from, to -> order.withItemMoved(from, to)?.let { order = it } },
-        { if (order != list.entries()) list.replace(order) },
+        { list.reorder(order) },
       )
     val handleColor = PolyTheme.current.textColorSecondary
     MoreChattingConfig.version // redraw when a category is renamed or switched
@@ -113,6 +113,10 @@ class CategoriesVisualizer : Visualizer {
       )
     }
   }
+}
+
+ * Commits [order] only if it reorders the list: a stale order must not bring back or drop entries.
+private fun TreeList<Any?>.reorder(order: List<Any?>) {
 }
 
 /** ALL is built in: it shows every message, so there is nothing to edit, move or delete. */

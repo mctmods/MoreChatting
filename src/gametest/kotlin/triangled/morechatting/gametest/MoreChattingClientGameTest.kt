@@ -19,6 +19,7 @@ import org.polyfrost.chatting.chat.ChatTabs
 import org.polyfrost.chatting.config.ChattingConfig
 import org.polyfrost.chatting.mixin.ChatComponentAccessor
 import org.polyfrost.compose.render.PolyColor
+import org.polyfrost.oneconfig.api.config.v1.ConfigManager
 import org.polyfrost.oneconfig.api.config.v1.TreeList
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
@@ -34,6 +35,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
   override fun runTest(context: ClientGameTestContext) {
     context.runOnClient<RuntimeException> { checkDefaultCategories() }
     context.runOnClient<RuntimeException> { addTestCategories() }
+    context.runOnClient<RuntimeException> { checkCategoryPersistence() }
     context.runOnClient<RuntimeException> { checkServerRules() }
 
     context.worldBuilder().create().use { world ->
@@ -102,6 +104,39 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     addCategory("Shout", "\\[Shout\\] .*", removeFromMain = true)
     addCategory("Off", "hello main", enabled = false)
   }
+
+  private fun checkCategoryPersistence() {
+    val tree = MoreChattingConfig.tree
+    @Suppress("UNCHECKED_CAST")
+    val list = TreeList.of(tree.getProp("categories")!!) as TreeList<Any?>
+    val saved = categoryValues()
+    check(ConfigManager.active().save(tree)) { "the config saves" }
+    val beforeReload = list.entries()
+    // As the backend applies a reload: every entry is replaced by a fresh one read from the file
+    tree.overwrite(ConfigManager.active().load(tree.id)!!, true)
+    check(categoryValues() == saved) {
+      "categories survive a save and reload, got ${categoryValues()} instead of $saved"
+    }
+    // What a list screen still holding the entries from before the reload would commit
+    list.replace(beforeReload)
+    check(categoryValues() == saved) {
+      "entries from before a reload keep their settings, got ${categoryValues()} instead of $saved"
+    }
+  }
+
+  private fun categoryValues() =
+    MoreChattingConfig.categories.map {
+      listOf(
+        it.id,
+        it.name,
+        it.server,
+        it.colorCodes,
+        it.prefix,
+        it.removeFromMain,
+        it.enabled,
+        it.rules,
+      )
+    }
 
   private fun checkServerRules() {
     fun on(server: String?, text: String): List<String> {

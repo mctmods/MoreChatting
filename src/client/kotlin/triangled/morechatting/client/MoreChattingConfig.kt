@@ -5,6 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import java.util.UUID
 import java.util.function.Predicate
+import kotlin.reflect.KMutableProperty0
 import org.polyfrost.oneconfig.api.config.v1.Config
 import org.polyfrost.oneconfig.api.config.v1.MetaKeys
 import org.polyfrost.oneconfig.api.config.v1.Properties
@@ -37,7 +38,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
       )
     }
 
-  /** Only holds the list; each category's values live in its tree. */
+  /** Each category's page reads and writes its entry here. */
   private var categoryList: List<CategoryEntry> = defaults()
 
   /** Bumped on every category change, since property values are not Compose state. */
@@ -149,7 +150,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
         description = "Show matches only in its chat window and hide its tab",
       )
       // Set on the category's row in the list
-      hidden(ENABLED, true)
+      hidden(ENABLED, entry.enabled)
       put(
         Properties.simple(
             "rules",
@@ -163,9 +164,32 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
             this[MetaKeys.FULL_WIDTH] = true
           }
       )
+      bind(entry::id)
+      bind(entry::name)
+      bind(entry::server)
+      bind(entry::colorCodes)
+      bind(entry::prefix)
+      bind(entry::removeFromMain)
+      bind(entry::enabled)
+      bind(entry::rules)
       @Suppress("UNCHECKED_CAST")
       onAllProps { _, prop -> (prop as Property<Any?>).addCallback(changed) }
     }
+
+  private fun <T> Tree.bind(ref: KMutableProperty0<T>) {
+    val built = getProp(ref.name)!!
+    @Suppress("UNCHECKED_CAST")
+    put(
+      Properties.functional(
+        ref::get,
+        ref::set,
+        ref.name,
+        built.title,
+        built.description,
+        built.type as Class<T>,
+      )
+    )
+  }
 
   private const val ENABLED = "enabled"
   private const val REMOVE_FROM_MAIN = "removeFromMain"
@@ -173,8 +197,8 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
   private const val ALL_NAME = "allName"
 
   /**
-   * A category's starting values; [id] is how HUDs refer to it. Plain, settable fields so OneConfig
-   * can copy it.
+   * A category's values, bound to its page; [id] is how HUDs refer to it. Plain, settable fields so
+   * OneConfig can copy it.
    */
   private class CategoryEntry(
     var id: String = UUID.randomUUID().toString(),
@@ -183,6 +207,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
     var colorCodes: Boolean = false,
     var prefix: String = "",
     var removeFromMain: Boolean = false,
+    var enabled: Boolean = true,
     var rules: Array<String> = emptyArray(),
   )
 
