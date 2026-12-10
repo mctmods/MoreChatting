@@ -6,6 +6,7 @@ import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
@@ -45,113 +46,118 @@ import org.polyfrost.oneconfig.internal.ui.navigation.graph.ModConfigRoute
  * pages.
  */
 class CategoriesVisualizer : Visualizer {
-    @Composable
-    override fun visualize(prop: Property<*>) {
-        @Suppress("UNCHECKED_CAST") val list = TreeList.of(prop) as TreeList<Any?>
-        // The entries themselves key the rows: the tree list keeps each one, and its page, through
-        // moves
-        var order by remember(list) { mutableStateOf(list.entries()) }
-        DisposableEffect(list) {
-            val listener = Runnable { order = list.entries() }
-            list.addListener(listener)
-            onDispose { list.removeListener(listener) }
-        }
-        // A drag moves the rows on screen and saves the order once let go, as OneConfig's own lists
-        // do
-        val reorder =
-            rememberReorderState(
-                Orientation.Vertical,
-                { from, to -> order.withItemMoved(from, to)?.let { order = it } },
-                { if (order != list.entries()) list.replace(order) },
-            )
-        val handleColor = PolyTheme.current.textColorSecondary
-        MoreChattingConfig.version // redraw when a category is renamed or switched
-        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            // ALL is built in: it shows every message, so there is nothing to edit, move or delete
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Spacer(Modifier.size(16.dp))
-                Switch(
-                    MoreChattingConfig.allEnabled,
-                    MoreChattingConfig.allEnabledProp::set,
-                    stateLabel = false,
-                )
-                TextField(
-                    MoreChattingConfig.allNameProp.get().orEmpty(),
-                    MoreChattingConfig.allNameProp::set,
-                    Modifier.weight(1f),
-                    placeholder = "ALL",
-                )
-                TextButton("Edit", {}, size = ControlSize.Compact, enabled = false)
-                TextButton(
-                    "Delete",
-                    {},
-                    style = ControlStyle.Danger,
-                    size = ControlSize.Compact,
-                    enabled = false,
-                )
-            }
-            order.forEachIndexed { index, entry ->
-                val category =
-                    list.treeOf(entry)?.let(MoreChattingConfig::CategorySlot)
-                        ?: return@forEachIndexed
-                key(entry) {
-                    Row(
-                        Modifier.fillMaxWidth().reorderItem(reorder, entry as Any, index, false),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            "dots-grid",
-                            "Drag to reorder",
-                            Modifier.size(16.dp)
-                                .pointerHoverIcon(PointerIcon.Hand)
-                                .reorderHandle(reorder, entry),
-                            tint = handleColor,
-                        )
-                        Switch(category.enabled, category.enabledProp::set, stateLabel = false)
-                        TextField(
-                            category.name,
-                            category.nameProp::set,
-                            Modifier.weight(1f),
-                            placeholder = "Category",
-                        )
-                        TextButton(
-                            "Edit",
-                            {
-                                val at = list.indexOf(entry)
-                                // shortcut: OneConfig opens a list entry's page only through its
-                                // internal route; switch if it exposes one
-                                @Suppress("DEPRECATION")
-                                if (at >= 0)
-                                    OneConfigUI.open(
-                                        ModConfigRoute(
-                                            MoreChattingConfig.id,
-                                            submenu = "${prop.id}[$at]",
-                                        )
-                                    )
-                            },
-                            size = ControlSize.Compact,
-                        )
-                        TextButton(
-                            "Delete",
-                            { list.remove(list.indexOf(entry)) },
-                            style = ControlStyle.Danger,
-                            size = ControlSize.Compact,
-                        )
-                    }
-                }
-            }
-            TextButton(
-                "+ New category",
-                { list.add() },
-                Modifier.fillMaxWidth(),
-                size = ControlSize.Compact,
-                fillWidth = true,
-            )
-        }
+  @Composable
+  override fun visualize(prop: Property<*>) {
+    @Suppress("UNCHECKED_CAST") val list = TreeList.of(prop) as TreeList<Any?>
+    // The entries themselves key the rows: the tree list keeps each one, and its page, through
+    // moves
+    var order by remember(list) { mutableStateOf(list.entries()) }
+    DisposableEffect(list) {
+      val listener = Runnable { order = list.entries() }
+      list.addListener(listener)
+      onDispose { list.removeListener(listener) }
     }
+    // A drag moves the rows on screen and saves the order once let go, as OneConfig's own lists
+    // do
+    val reorder =
+      rememberReorderState(
+        Orientation.Vertical,
+        { from, to -> order.withItemMoved(from, to)?.let { order = it } },
+        { list.reorder(order) },
+      )
+    val handleColor = PolyTheme.current.textColorSecondary
+    MoreChattingConfig.version // redraw when a category is renamed or switched
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+      AllRow()
+      order.forEachIndexed { index, entry ->
+        val category =
+          list.treeOf(entry)?.let(MoreChattingConfig::CategorySlot) ?: return@forEachIndexed
+        key(entry) {
+          Row(
+            Modifier.fillMaxWidth().reorderItem(reorder, entry as Any, index, false),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(
+              "dots-grid",
+              "Drag to reorder",
+              Modifier.size(16.dp).pointerHoverIcon(PointerIcon.Hand).reorderHandle(reorder, entry),
+              tint = handleColor,
+            )
+            CategoryControls(
+              category,
+              onEdit = {
+                val at = list.indexOf(entry)
+                // shortcut: OneConfig opens a list entry's page only through its
+                // internal route; switch if it exposes one
+                @Suppress("DEPRECATION")
+                if (at >= 0)
+                  OneConfigUI.open(
+                    ModConfigRoute(
+                      MoreChattingConfig.id,
+                      submenu = "${prop.id}[$at]",
+                    )
+                  )
+              },
+              onDelete = { list.remove(list.indexOf(entry)) },
+            )
+          }
+        }
+      }
+      TextButton(
+        "+ New category",
+        { list.add() },
+        Modifier.fillMaxWidth(),
+        size = ControlSize.Compact,
+        fillWidth = true,
+      )
+    }
+  }
+}
+
+ * Commits [order] only if it reorders the list: a stale order must not bring back or drop entries.
+private fun TreeList<Any?>.reorder(order: List<Any?>) {
+}
+
+/** ALL is built in: it shows every message, so there is nothing to edit, move or delete. */
+@Composable
+private fun AllRow() {
+  Row(
+    Modifier.fillMaxWidth(),
+    horizontalArrangement = Arrangement.spacedBy(6.dp),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Spacer(Modifier.size(16.dp))
+    Switch(
+      MoreChattingConfig.allEnabled,
+      MoreChattingConfig.allEnabledProp::set,
+      stateLabel = false,
+    )
+    TextField(
+      MoreChattingConfig.allNameProp.get().orEmpty(),
+      MoreChattingConfig.allNameProp::set,
+      Modifier.weight(1f),
+      placeholder = "ALL",
+    )
+    TextButton("Edit", {}, size = ControlSize.Compact, enabled = false)
+    TextButton(
+      "Delete",
+      {},
+      style = ControlStyle.Danger,
+      size = ControlSize.Compact,
+      enabled = false,
+    )
+  }
+}
+
+@Composable
+private fun RowScope.CategoryControls(
+  category: MoreChattingConfig.CategorySlot,
+  onEdit: () -> Unit,
+  onDelete: () -> Unit,
+) {
+  Switch(category.enabled, category.enabledProp::set, stateLabel = false)
+  TextField(category.name, category.nameProp::set, Modifier.weight(1f), placeholder = "Category")
+  TextButton("Edit", onEdit, size = ControlSize.Compact)
+  TextButton("Delete", onDelete, style = ControlStyle.Danger, size = ControlSize.Compact)
 }
