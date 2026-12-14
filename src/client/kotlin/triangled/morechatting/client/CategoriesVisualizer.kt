@@ -115,8 +115,14 @@ class CategoriesVisualizer : Visualizer {
   }
 }
 
+/**
  * Commits [order] only if it reorders the list: a stale order must not bring back or drop entries.
+ */
 private fun TreeList<Any?>.reorder(order: List<Any?>) {
+  val current = entries()
+  if (order != current && order.size == current.size && order.toSet() == current.toSet()) {
+    replace(order)
+  }
 }
 
 /** ALL is built in: it shows every message, so there is nothing to edit, move or delete. */
