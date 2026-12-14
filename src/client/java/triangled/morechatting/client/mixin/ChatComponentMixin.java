@@ -1,8 +1,11 @@
 package triangled.morechatting.client.mixin;
 
+import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
 import java.util.List;
+import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
 import net.minecraft.network.chat.Component;
@@ -32,9 +35,38 @@ public class ChatComponentMixin {
     CategoryChats.forEachChatShowing(
         matches.stream().map(CategoryTabs.Active::getId).toList(),
         chat ->
-            ((ChatComponentInvoker) chat)
-                .moreChatting$addMessage(contents, signature, source, tag));
-    if (matches.stream().anyMatch(CategoryTabs.Active::getRemoveFromMain)) callback.cancel();
+            ((ChatComponentAccess) chat).moreChatting$addMessage(contents, signature, source, tag));
+    if (matches.stream().anyMatch(CategoryTabs.Active::getRemoveFromMain)) {
+      // Logged as the main chat would have, since category chats leave logging to it
+      ChatComponentAccess main = (ChatComponentAccess) this;
+      GuiMessage message =
+          new GuiMessage(
+              Minecraft.getInstance().gui.hud.getGuiTicks(), contents, signature, source, tag);
+      if (main.moreChatting$getVisibleMessageFilter().test(message)) {
+        main.moreChatting$logChatMessage(message);
+      }
+      callback.cancel();
+    }
+  }
+
+  // A category chat holds a copy of a message the main chat logs
+  @WrapWithCondition(
+      method = "addMessage",
+      at =
+          @At(
+              value = "INVOKE",
+              target =
+                  "Lnet/minecraft/client/gui/components/ChatComponent;logChatMessage(Lnet/minecraft/client/multiplayer/chat/GuiMessage;)V"))
+  private boolean moreChatting$logOnlyMainChat(ChatComponent chat, GuiMessage message) {
+    return !CategoryChats.getActive();
+  }
+
+  @Inject(method = "setVisibleMessageFilter", at = @At("RETURN"))
+  private void moreChatting$setVisibleMessageFilter(
+      Predicate<GuiMessage> filter, CallbackInfo callback) {
+    if (CategoryChats.isMainChat(this)) {
+      CategoryChats.mainFilterChanged(filter);
+    }
   }
 
   @Inject(method = "tick", at = @At("RETURN"))
