@@ -36,6 +36,8 @@ object CategoryTabs {
   fun rebuild(server: String?) {
     if (MoreChattingConfig.tree == null) return
     val enabled = MoreChattingConfig.enabled
+    val previous = active
+    val selected = ChatTabs.currentTabs.map { selectionKey(it, previous) }.toSet()
     active =
       MoreChattingConfig.categories
         .filter { enabled && it.enabled && appliesOn(it, server) }
@@ -48,13 +50,18 @@ object CategoryTabs {
       else if (categoryTabs.isNotEmpty() && MoreChattingConfig.allEnabled)
         listOf(tab(MoreChattingConfig.allName, true, null, "")) + categoryTabs
       else categoryTabs
-    val selected = ChatTabs.currentTabs.map { it.name }.toSet()
     ChatTabs.tabs.clear()
     ChatTabs.tabs.addAll(tabs)
     ChatTabs.currentTabs.clear()
-    ChatTabs.currentTabs.addAll(tabs.filter { it.name in selected }.ifEmpty { tabs.take(1) })
+    ChatTabs.currentTabs.addAll(
+      tabs.filter { selectionKey(it, active) in selected }.ifEmpty { tabs.take(1) }
+    )
     ChatTabs.refresh()
   }
+
+  // A category's tab stays selected by its id through renames; ALL and Chatting's tabs go by name
+  private fun selectionKey(tab: ChatTab, categories: List<Active>): String =
+    categories.find { it.tab === tab }?.id ?: tab.name
 
   /** As in Chatting, a category without rules matches every message. */
   @JvmStatic
