@@ -1,5 +1,6 @@
 package triangled.morechatting.client
 
+import java.util.concurrent.ConcurrentHashMap
 import java.util.regex.Pattern
 import java.util.regex.PatternSyntaxException
 import net.minecraft.client.Minecraft
@@ -16,9 +17,25 @@ import org.slf4j.LoggerFactory
 object CategoryTabs {
   private val log = LoggerFactory.getLogger("MoreChatting")
 
-  class Active(val id: String, val removeFromMain: Boolean, val tab: ChatTab)
+  class Active(
+    val id: String,
+    val removeFromMain: Boolean,
+    val colors: MoreChattingConfig.TabColors,
+    val tab: ChatTab,
+  )
 
   @Volatile private var active: List<Active> = emptyList()
+
+  @Volatile private var allTab: ChatTab? = null
+
+  /**
+   * Ids of categories, or [ALL], whose tab got a message while unselected, until it is next
+   * selected.
+   */
+  private val unread: MutableSet<String> = ConcurrentHashMap.newKeySet()
+
+  // Category ids are UUIDs, so this never clashes with one
+  private const val ALL = "all"
 
   // Chatting loads its chattabs.json only once, so they are kept to bring back while disabled
   private var chattingTabs: List<ChatTab> = emptyList()
@@ -40,15 +57,20 @@ object CategoryTabs {
     active =
       MoreChattingConfig.categories
         .filter { enabled && it.enabled && appliesOn(it, server) }
-        .map { Active(it.id, it.removeFromMain, tabOf(it)) }
+        .map {
+          val colors = it.tabColors
+          Active(it.id, it.removeFromMain, colors, tabOf(it, colors))
+        }
     // A category whose messages never reach the main chat would only have an empty tab
     val categoryTabs = active.filterNot { it.removeFromMain }.map { it.tab }
     // As in Chatting, ALL is a tab without rules, so it shows every message
-    val tabs =
-      if (!enabled) chattingTabs
-      else if (categoryTabs.isNotEmpty() && MoreChattingConfig.allEnabled)
-        listOf(tab(MoreChattingConfig.allName, true, null, "")) + categoryTabs
-      else categoryTabs
+    val all =
+      tab(MoreChattingConfig.allName, true, null, "", MoreChattingConfig.tabColors).takeIf {
+        enabled && categoryTabs.isNotEmpty() && MoreChattingConfig.allEnabled
+      }
+    allTab = all
+    unread.retainAll(active.map { it.id }.toSet() + listOfNotNull(all?.let { ALL }))
+    val tabs = if (!enabled) chattingTabs else listOfNotNull(all) + categoryTabs
     ChatTabs.tabs.clear()
     ChatTabs.tabs.addAll(tabs)
     ChatTabs.currentTabs.clear()
@@ -66,6 +88,25 @@ object CategoryTabs {
   @JvmStatic
   fun matching(message: Component): List<Active> = active.filter { it.tab.shouldRender(message) }
 
+  @JvmStatic
+  fun markUnread(matches: List<Active>) {
+    for (match in matches) if (!ChatTabs.isSelected(match.tab)) unread += match.id
+    allTab?.let { if (!ChatTabs.isSelected(it)) unread += ALL }
+  }
+
+  /** [color] is what Chatting picked for [tab]'s text; an unread tab overrides it. */
+  @JvmStatic
+  fun textColor(tab: ChatTab, color: Int): Int {
+    val (key, unreadColor) =
+      if (tab === allTab) ALL to MoreChattingConfig.tabColors.unread
+      else active.find { it.tab === tab }?.let { it.id to it.colors.unread } ?: return color
+    if (ChatTabs.isSelected(tab)) {
+      unread -= key
+      return color
+    }
+    return if (key in unread) unreadColor else color
+  }
+
   @JvmStatic fun isActive(categoryId: String): Boolean = active.any { it.id == categoryId }
 
   private fun appliesOn(category: MoreChattingConfig.CategorySlot, server: String?): Boolean {
@@ -79,10 +120,18 @@ object CategoryTabs {
     }
   }
 
-  private fun tabOf(category: MoreChattingConfig.CategorySlot) =
-    tab(category.label, !category.colorCodes, category.rules, category.prefix)
+  private fun tabOf(
+    category: MoreChattingConfig.CategorySlot,
+    colors: MoreChattingConfig.TabColors,
+  ) = tab(category.label, !category.colorCodes, category.rules, category.prefix, colors)
 
-  private fun tab(name: String, unformatted: Boolean, rules: List<String>?, prefix: String) =
+  private fun tab(
+    name: String,
+    unformatted: Boolean,
+    rules: List<String>?,
+    prefix: String,
+    colors: MoreChattingConfig.TabColors,
+  ) =
     ChatTab(
         true,
         name,
@@ -98,9 +147,10 @@ object CategoryTabs {
         ignoreEndsWith = null,
         ignoreEquals = null,
         uncompiledIgnoreRegex = null,
-        color = ChatTab.COLOR,
-        hoveredColor = ChatTab.HOVERED_COLOR,
-        selectedColor = ChatTab.SELECTED_COLOR,
+        // Chatting draws a selected tab in color and an unselected one in selectedColor
+        color = colors.selected,
+        hoveredColor = colors.hovered,
+        selectedColor = colors.unselected,
         prefix = prefix,
       )
       .apply { initialize() }

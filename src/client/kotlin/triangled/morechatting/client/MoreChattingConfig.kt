@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import java.util.UUID
 import java.util.function.Predicate
 import kotlin.reflect.KMutableProperty0
+import org.polyfrost.compose.render.PolyColor
 import org.polyfrost.oneconfig.api.config.v1.Config
 import org.polyfrost.oneconfig.api.config.v1.MetaKeys
 import org.polyfrost.oneconfig.api.config.v1.Properties
@@ -13,6 +14,7 @@ import org.polyfrost.oneconfig.api.config.v1.Property
 import org.polyfrost.oneconfig.api.config.v1.Tree
 import org.polyfrost.oneconfig.api.config.v1.TreeList
 import org.polyfrost.oneconfig.api.config.v1.annotations.MasterToggle
+import org.polyfrost.oneconfig.api.config.v1.color
 import org.polyfrost.oneconfig.api.config.v1.hidden
 import org.polyfrost.oneconfig.api.config.v1.set
 import org.polyfrost.oneconfig.api.config.v1.switch
@@ -83,6 +85,23 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
   val allName: String
     get() = (tree?.getProp(ALL_NAME)?.get() as String?).orEmpty().ifBlank { "ALL" }
 
+  class TabColors(val selected: Int, val hovered: Int, val unselected: Int, val unread: Int)
+
+  /** The tab colors of categories that don't override them, and of ALL. */
+  val tabColors: TabColors
+    get() = tabColorsOf(tree)
+
+  private fun tabColorsOf(tree: Tree?) =
+    TabColors(
+      colorOf(tree, SELECTED_COLOR, DEFAULT_SELECTED),
+      colorOf(tree, HOVERED_COLOR, DEFAULT_HOVERED),
+      colorOf(tree, UNSELECTED_COLOR, DEFAULT_UNSELECTED),
+      colorOf(tree, UNREAD_COLOR, DEFAULT_UNREAD),
+    )
+
+  private fun colorOf(tree: Tree?, id: String, default: Int): Int =
+    (tree?.getProp(id)?.get() as PolyColor?)?.argb ?: default
+
   override fun makeTree(): Tree =
     super.makeTree().apply {
       val prop =
@@ -101,6 +120,9 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
             // Without a number, which would not follow a category dragged elsewhere
             addMetadata(TreeList.ENTRY_TITLE, "Category")
             this[MetaKeys.VISUALIZER] = CategoriesVisualizer()
+            this[MetaKeys.SUBCATEGORY] = "Categories"
+            // The subcategory header already names it
+            this[MetaKeys.HIDE_LABEL] = true
           }
       put(prop)
       // ALL is drawn as the pinned first row of the list, not as options of its own
@@ -110,7 +132,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
           getProp("enabled"),
           hidden(ALL_ENABLED, true),
           hidden(ALL_NAME, "ALL"),
-        )) (option as Property<Any?>).addCallback(changed)
+        ) + colorOptions()) (option as Property<Any?>).addCallback(changed)
       TreeList.of(prop)!!.addListener {
         changed()
         CategoryChats.retain(categories.map { it.id }.toSet())
@@ -144,6 +166,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
         placeholder = "/pc ",
         description = "Added to messages sent from this tab",
       )
+      tabColors(entry)
       switch(
         REMOVE_FROM_MAIN,
         "Remove from main chat",
@@ -173,9 +196,60 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
       bind(entry::removeFromMain)
       bind(entry::enabled)
       bind(entry::rules)
+      for (id in listOf("name", "server", "colorCodes", "prefix", REMOVE_FROM_MAIN, "rules")) {
+        getProp(id)!![MetaKeys.SUBCATEGORY] = CATEGORY
+      }
       @Suppress("UNCHECKED_CAST")
       onAllProps { _, prop -> (prop as Property<Any?>).addCallback(changed) }
     }
+
+  private fun Tree.colorOptions(
+    selected: PolyColor = PolyColor(DEFAULT_SELECTED),
+    hovered: PolyColor = PolyColor(DEFAULT_HOVERED),
+    unselected: PolyColor = PolyColor(DEFAULT_UNSELECTED),
+    unread: PolyColor = PolyColor(DEFAULT_UNREAD),
+  ): List<Property<PolyColor>> =
+    listOf(
+      color(SELECTED_COLOR, "Selected", selected, alpha = false, subcategory = TAB_COLORS),
+      color(
+        HOVERED_COLOR,
+        "Hovered",
+        hovered,
+        alpha = false,
+        description = "Selected tab while the mouse is over it",
+        subcategory = TAB_COLORS,
+      ),
+      color(UNSELECTED_COLOR, "Unselected", unselected, alpha = false, subcategory = TAB_COLORS),
+      color(
+        UNREAD_COLOR,
+        "Unread",
+        unread,
+        alpha = false,
+        description = "Unselected tab with messages since it was last selected",
+        subcategory = TAB_COLORS,
+      ),
+    )
+
+  private fun Tree.tabColors(entry: CategoryEntry) {
+    switch(
+      OVERRIDE_COLORS,
+      "Override global colors",
+      entry.overrideColors,
+      description = "Give this tab its own colors instead of the global tab colors",
+      subcategory = TAB_COLORS,
+    )
+    colorOptions(entry.selectedColor, entry.hoveredColor, entry.unselectedColor, entry.unreadColor)
+    bind(entry::overrideColors)
+    bind(entry::selectedColor)
+    bind(entry::hoveredColor)
+    bind(entry::unselectedColor)
+    bind(entry::unreadColor)
+    // After binding, which replaces each option with a new property
+    @Suppress("UNCHECKED_CAST") val override = getProp(OVERRIDE_COLORS) as Property<Boolean>
+    for (id in listOf(SELECTED_COLOR, HOVERED_COLOR, UNSELECTED_COLOR, UNREAD_COLOR)) {
+      getProp(id)!!.addDisplayCondition(override, true)
+    }
+  }
 
   private fun <T> Tree.bind(ref: KMutableProperty0<T>) {
     val built = getProp(ref.name)!!
@@ -196,6 +270,19 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
   private const val REMOVE_FROM_MAIN = "removeFromMain"
   private const val ALL_ENABLED = "allEnabled"
   private const val ALL_NAME = "allName"
+  private const val OVERRIDE_COLORS = "overrideColors"
+  private const val TAB_COLORS = "Tab colors"
+  private const val CATEGORY = "Category"
+  private const val SELECTED_COLOR = "selectedColor"
+  private const val HOVERED_COLOR = "hoveredColor"
+  private const val UNSELECTED_COLOR = "unselectedColor"
+  private const val UNREAD_COLOR = "unreadColor"
+
+  // Chatting's own tab text colors
+  private const val DEFAULT_SELECTED = 0xFFE0E0E0.toInt()
+  private const val DEFAULT_HOVERED = 0xFFFFFFA0.toInt()
+  private const val DEFAULT_UNSELECTED = 0xFFA0A0A0.toInt()
+  private const val DEFAULT_UNREAD = 0xFFFFFF55.toInt()
 
   /**
    * A category's values, bound to its page; [id] is how HUDs refer to it. Plain, settable fields so
@@ -207,6 +294,11 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
     var server: String = "",
     var colorCodes: Boolean = false,
     var prefix: String = "",
+    var overrideColors: Boolean = false,
+    var selectedColor: PolyColor = PolyColor(DEFAULT_SELECTED),
+    var hoveredColor: PolyColor = PolyColor(DEFAULT_HOVERED),
+    var unselectedColor: PolyColor = PolyColor(DEFAULT_UNSELECTED),
+    var unreadColor: PolyColor = PolyColor(DEFAULT_UNREAD),
     var removeFromMain: Boolean = false,
     var enabled: Boolean = true,
     var rules: Array<String> = emptyArray(),
@@ -249,5 +341,12 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
 
     val removeFromMain: Boolean
       get() = tree.getProp(REMOVE_FROM_MAIN)?.get() == true
+
+    val overrideColorsProp
+      get() = tree.getProp(OVERRIDE_COLORS) as Property<Boolean>
+
+    val tabColors: TabColors
+      get() =
+        if (overrideColorsProp.get() == true) tabColorsOf(tree) else MoreChattingConfig.tabColors
   }
 }
