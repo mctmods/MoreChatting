@@ -17,6 +17,7 @@ import org.polyfrost.chatting.Chatting
 import org.polyfrost.chatting.chat.ChatScrolling
 import org.polyfrost.chatting.chat.ChatSearch
 import org.polyfrost.chatting.chat.ChatTabs
+import org.polyfrost.chatting.chat.ChatTabsRenderer
 import org.polyfrost.chatting.config.ChattingConfig
 import org.polyfrost.chatting.mixin.ChatComponentAccessor
 import org.polyfrost.compose.render.PolyColor
@@ -71,6 +72,9 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     check(ChatTabs.tabs.isEmpty()) {
       "off Hypixel no category applies, so there is no ALL tab either, got " +
         ChatTabs.tabs.map { it.name }
+    }
+    check(ChattingConfig.hypixelOnlyChatTabs && ChattingConfig.chatTabs) {
+      "Chatting's tabs are on off Hypixel, even though its default is Hypixel-only"
     }
     CategoryTabs.rebuild("MC.Hypixel.net")
     check(ChatTabs.tabs.map { it.name } == listOf("ALL", "PARTY", "GUILD", "PM")) {
@@ -279,8 +283,11 @@ class MoreChattingClientGameTest : FabricClientGameTest {
 
   private fun checkTabs(context: ClientGameTestContext) {
     context.runOnClient<RuntimeException> {
-      ChattingConfig.hypixelOnlyChatTabs = false
       ChattingConfig.chatTabs = true
+      check(ChattingConfig.hypixelOnlyChatTabs && ChattingConfig.chatTabs) {
+        "category tabs that apply here show even though Chatting's tabs are Hypixel-only"
+      }
+      check(ChatTabsRenderer.isActive()) { "so Chatting draws the tab bar" }
       val hud = CategoryChatHud.placedAll().first()
       check(CategoryChats.call(hud) { !ChatTabs.shouldFilter() }) {
         "tabs never filter category chats"
@@ -315,9 +322,9 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     context.waitTicks(5)
     context.takeScreenshot("morechatting-tabs")
     context.setScreen { null }
+    // The tab bar stays on in this world, so select ALL for the later checks to see every message
     context.runOnClient<RuntimeException> {
-      ChattingConfig.hypixelOnlyChatTabs = true
-      ChatTabs.refresh()
+      ChatTabs.click(ChatTabs.tabs.single { tab -> tab.name == "ALL" }, false)
     }
   }
 
