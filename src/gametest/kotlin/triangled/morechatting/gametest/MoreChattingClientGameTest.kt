@@ -12,6 +12,7 @@ import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.ChatComponent
 import net.minecraft.client.gui.screens.ChatScreen
 import net.minecraft.network.chat.Component
+import net.minecraft.world.entity.player.ChatVisiblity
 import org.polyfrost.chatting.Chatting
 import org.polyfrost.chatting.chat.ChatScrolling
 import org.polyfrost.chatting.chat.ChatSearch
@@ -43,6 +44,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       context.waitTicks(5)
       placeHuds(context)
       checkRouting(context)
+      checkVisibleMessageFilter(context)
       checkMultiCategoryHud(context)
       checkChattingStyle(context)
       checkTabs(context)
@@ -216,6 +218,23 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     }
 
     context.takeScreenshot("morechatting-1-hud")
+  }
+
+  // Chat set to commands only hides the player chat that the main chat already shows
+  private fun checkVisibleMessageFilter(context: ClientGameTestContext) {
+    val said = "Alex says hi"
+    context.runOnClient<RuntimeException> { it.player!!.connection.sendChat(said) }
+    context.waitFor { mc -> visible(mc, alex).any { it.endsWith(said) } }
+    context.runOnClient<RuntimeException> {
+      it.options.chatVisibility().set(ChatVisiblity.SYSTEM)
+    }
+    check(visible(context, null).none { it.endsWith(said) }) { "the game hides it in main" }
+    check(visible(context, alex).none { it.endsWith(said) }) {
+      "category chats hide it too, got ${visible(context, alex)}"
+    }
+    check("Alex waves" in visible(context, alex)) { "and keep showing other messages" }
+    context.runOnClient<RuntimeException> { it.options.chatVisibility().set(ChatVisiblity.FULL) }
+    check(visible(context, alex).any { it.endsWith(said) }) { "and show it again after" }
   }
 
   private fun checkMultiCategoryHud(context: ClientGameTestContext) {
@@ -517,15 +536,13 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     }
 
   private fun visible(context: ClientGameTestContext, category: String?): List<String> =
-    context.computeOnClient<List<String>, RuntimeException> {
-      val chat = chatOf(it, category)
-      (chat as ChatComponentAccessor).`chatting$getTrimmedMessages`().map { line ->
-        val text = StringBuilder()
-        line.content().accept { _, _, codePoint ->
-          text.appendCodePoint(codePoint).let { true }
-        }
-        text.toString()
-      }
+    context.computeOnClient<List<String>, RuntimeException> { visible(it, category) }
+
+  private fun visible(mc: Minecraft, category: String?): List<String> =
+    (chatOf(mc, category) as ChatComponentAccessor).`chatting$getTrimmedMessages`().map { line ->
+      val text = StringBuilder()
+      line.content().accept { _, _, codePoint -> text.appendCodePoint(codePoint).let { true } }
+      text.toString()
     }
 
   private fun texts(context: ClientGameTestContext, category: String?): List<String> =

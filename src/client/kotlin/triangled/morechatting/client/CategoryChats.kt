@@ -3,12 +3,15 @@ package triangled.morechatting.client
 import java.lang.reflect.Field
 import java.lang.reflect.Modifier
 import java.util.function.Consumer
+import java.util.function.Predicate
 import java.util.function.Supplier
 import net.minecraft.client.Minecraft
 import net.minecraft.client.gui.components.ChatComponent
+import net.minecraft.client.multiplayer.chat.GuiMessage
 import org.polyfrost.chatting.chat.ChatScrolling
 import org.polyfrost.chatting.chat.SmoothChat
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
+import triangled.morechatting.client.mixin.ChatComponentAccess
 
 /**
  * One chat per set of categories a HUD shows, keyed by [CategoryChatHud.chatKey], and the context
@@ -18,13 +21,22 @@ import org.polyfrost.oneconfig.api.hud.v1.HudManager
  */
 object CategoryChats {
   private class Slot {
-    val chat = ChatComponent(Minecraft.getInstance())
+    val chat =
+      ChatComponent(Minecraft.getInstance()).also { chat ->
+        visibleMessageFilter?.let {
+          (chat as ChatComponentAccess).`moreChatting$setVisibleMessageFilter`(it)
+        }
+      }
     var saved = fresh
   }
 
   private val state = StaticState(ChatScrolling::class.java, SmoothChat::class.java)
   private lateinit var fresh: List<Any?>
   private var mainSaved: List<Any?> = emptyList()
+
+  // The main chat's choice of messages to show, such as none from players while chat is set to
+  // commands only; null until the game first sets it
+  private var visibleMessageFilter: Predicate<GuiMessage>? = null
 
   private val slots = HashMap<String, Slot>()
 
@@ -86,6 +98,13 @@ object CategoryChats {
   @JvmStatic
   fun forEachChat(block: Consumer<ChatComponent>) {
     for (key in slots.keys.toList()) runChat(key, block)
+  }
+
+  /** Has every chat, and each one made later, show only what the main chat's [filter] shows. */
+  @JvmStatic
+  fun mainFilterChanged(filter: Predicate<GuiMessage>) {
+    visibleMessageFilter = filter
+    forEachChat { it.setVisibleMessageFilter(filter) }
   }
 
   /** Drops the chats that show a deleted category. */

@@ -3,7 +3,7 @@
 	"package": "triangled.morechatting.client.mixin",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
-		"ChatComponentInvoker",
+		"ChatComponentAccess",
 		"ChatComponentMixin",
 		"ChatScreenMixin",
 		"ChatTabsInitMixin",
