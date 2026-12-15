@@ -296,6 +296,13 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       checkMasterToggle(it)
       ChatTabs.click(ChatTabs.tabs.single { tab -> tab.name == "Alex" }, false)
       check(ChatTabs.applyPrefix("hi") == "/msg Alex hi") { "the open tab's prefix is sent" }
+      val alexName = MoreChattingConfig.category(alex)!!.nameProp
+      alexName.set("Alexander")
+      check(ChatTabs.currentTabs.map { tab -> tab.name } == listOf("Alexander")) {
+        "renaming a category keeps its tab selected, got " +
+          ChatTabs.currentTabs.map { tab -> tab.name }
+      }
+      alexName.set("Alex")
       val chat = it.gui.hud.chat
       chat.addClientSystemMessage(Component.literal("Alex tabbed"))
       chat.addClientSystemMessage(Component.literal("main tabbed"))
