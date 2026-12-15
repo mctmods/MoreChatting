@@ -4,11 +4,10 @@ import com.llamalad7.mixinextras.injector.ModifyExpressionValue;
 import org.polyfrost.chatting.config.ChattingConfig;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
-import triangled.morechatting.client.CategoryTabs;
 
 /**
- * While category tabs show, their own server regexes decide where they apply, so Chatting's "Enable
- * Tabs Only on Hypixel" no longer hides them elsewhere. Chatting's saved setting is left alone.
+ * Category tabs have their own Server IP regexes, so Chatting's "Enable Tabs Only on Hypixel" would
+ * only hide them on servers they were set up for. Chatting's saved setting is not changed.
  */
 @Mixin(value = ChattingConfig.class, remap = false)
 public class ChattingConfigMixin {
@@ -18,7 +17,7 @@ public class ChattingConfigMixin {
           @At(
               value = "FIELD",
               target = "Lorg/polyfrost/chatting/config/ChattingConfig;hypixelOnlyChatTabs:Z"))
-  private boolean moreChatting$categoryServersDecide(boolean hypixelOnly) {
-    return hypixelOnly && !CategoryTabs.overridesHypixelOnly();
+  private boolean moreChatting$ignoreHypixelOnly(boolean hypixelOnly) {
+    return false;
   }
 }
