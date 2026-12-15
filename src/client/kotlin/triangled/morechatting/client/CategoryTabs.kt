@@ -6,6 +6,9 @@ import net.minecraft.client.Minecraft
 import net.minecraft.network.chat.Component
 import org.polyfrost.chatting.chat.ChatTab
 import org.polyfrost.chatting.chat.ChatTabs
+import org.polyfrost.chatting.compat.TextTunnelsCompat
+import org.polyfrost.chatting.config.ChattingConfig
+import org.polyfrost.oneconfig.api.notifications.v1.Notifications
 import org.slf4j.LoggerFactory
 
 /**
@@ -22,6 +25,14 @@ object CategoryTabs {
 
   // Chatting loads its chattabs.json only once, so they are kept to bring back while disabled
   private var chattingTabs: List<ChatTab> = emptyList()
+
+  @Volatile private var showsTabs = false
+
+  /** Whether this game session already said that category servers beat Chatting's switch. */
+  var overrideNoticeShown = false
+    private set
+
+  private var textTunnelsWarned = false
 
   /** Right after Chatting loaded its own tabs, before they are replaced. */
   @JvmStatic
@@ -55,7 +66,44 @@ object CategoryTabs {
     ChatTabs.currentTabs.addAll(
       tabs.filter { selectionKey(it, active) in selected }.ifEmpty { tabs.take(1) }
     )
+    val showed = showsTabs
+    showsTabs = enabled && tabs.isNotEmpty()
     ChatTabs.refresh()
+    if (showsTabs != showed) reevaluateTextTunnels()
+    noticeOverride(server)
+  }
+
+  /**
+   * While category tabs show, their server regexes replace Chatting's "Enable Tabs Only on Hypixel"
+   * (see ChattingConfigMixin). Without any, Chatting's switch still decides, so mods it turns off
+   * while its tabs are active, such as Text Tunnels, keep working.
+   */
+  @JvmStatic fun overridesHypixelOnly(): Boolean = showsTabs
+
+  // Chatting rechecks whether to turn off Text Tunnels only on its own events, not on ours
+  private fun reevaluateTextTunnels() {
+    try {
+      TextTunnelsCompat.reevaluate()
+    } catch (e: LinkageError) {
+      if (!textTunnelsWarned) {
+        textTunnelsWarned = true
+        log.warn("Chatting no longer has TextTunnelsCompat.reevaluate, so it is skipped", e)
+      }
+    }
+  }
+
+  /** Says once per session when category tabs show where Chatting's switch would hide them. */
+  private fun noticeOverride(server: String?) {
+    if (overrideNoticeShown || Minecraft.getInstance().connection == null) return
+    // Chatting's own Hypixel check: an address containing "hypixel", in any case
+    val onHypixel = server?.contains("hypixel", ignoreCase = true) == true
+    if (!ChattingConfig.chatTabs || !ChattingConfig.hypixelOnlyChatTabs || onHypixel) return
+    overrideNoticeShown = true
+    Notifications.info(
+      "MoreChatting",
+      "Showing your category tabs here although Chatting's \"Enable Tabs Only on Hypixel\" is " +
+        "on. Each category's Server IP decides where its tab shows.",
+    )
   }
 
   // A category's tab stays selected by its id through renames; ALL and Chatting's tabs go by name

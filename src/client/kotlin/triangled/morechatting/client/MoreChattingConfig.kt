@@ -128,7 +128,8 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
         entry.server,
         placeholder = "Any server",
         description =
-          "Only use the tab and chat window on servers matching this regex, ignoring case",
+          "Only use the tab and chat window on servers matching this regex, ignoring case. " +
+            "While category tabs show, this replaces Chatting's \"Enable Tabs Only on Hypixel\"",
       )
       switch(
         "colorCodes",

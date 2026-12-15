@@ -7,7 +7,8 @@
 		"ChatScreenshotMixin",
 		"ChatScreenshotModernMixin",
 		"ChatSearchMixin",
-		"ChatTabsMixin"
+		"ChatTabsMixin",
+		"ChattingConfigMixin"
 	],
 	"injectors": {
 		"defaultRequire": 0

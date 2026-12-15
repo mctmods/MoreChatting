@@ -17,6 +17,7 @@ import org.polyfrost.chatting.Chatting
 import org.polyfrost.chatting.chat.ChatScrolling
 import org.polyfrost.chatting.chat.ChatSearch
 import org.polyfrost.chatting.chat.ChatTabs
+import org.polyfrost.chatting.chat.ChatTabsRenderer
 import org.polyfrost.chatting.config.ChattingConfig
 import org.polyfrost.chatting.mixin.ChatComponentAccessor
 import org.polyfrost.compose.render.PolyColor
@@ -72,10 +73,18 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       "off Hypixel no category applies, so there is no ALL tab either, got " +
         ChatTabs.tabs.map { it.name }
     }
+    // Chatting's defaults, which used to hide every category tab off Hypixel
+    check(ChattingConfig.hypixelOnlyChatTabs) { "Chatting enables tabs only on Hypixel by default" }
+    check(!ChattingConfig.chatTabs) {
+      "without category tabs, Chatting's Hypixel-only switch still decides, so mods it turns " +
+        "off while its tabs are on, such as Text Tunnels, keep working"
+    }
     CategoryTabs.rebuild("MC.Hypixel.net")
     check(ChatTabs.tabs.map { it.name } == listOf("ALL", "PARTY", "GUILD", "PM")) {
       "on Hypixel they replace Chatting's own tabs, got ${ChatTabs.tabs.map { it.name }}"
     }
+    check(ChattingConfig.chatTabs) { "and Chatting's tabs are on to show them" }
+    check(!CategoryTabs.overrideNoticeShown) { "the override notice waits until in a world" }
     // Hypixel sends these with legacy color codes in the text
     check(matching("§9Party §8> §bAlex§f: hi") == listOf("PARTY")) {
       "PARTY matches Hypixel party chat by its color codes"
@@ -279,8 +288,12 @@ class MoreChattingClientGameTest : FabricClientGameTest {
 
   private fun checkTabs(context: ClientGameTestContext) {
     context.runOnClient<RuntimeException> {
-      ChattingConfig.hypixelOnlyChatTabs = false
       ChattingConfig.chatTabs = true
+      check(ChattingConfig.hypixelOnlyChatTabs && ChattingConfig.chatTabs) {
+        "category tabs that apply here show even though Chatting's tabs are Hypixel-only"
+      }
+      check(ChatTabsRenderer.isActive()) { "so Chatting draws the tab bar" }
+      check(CategoryTabs.overrideNoticeShown) { "and says so once, now that they show in a world" }
       val hud = CategoryChatHud.placedAll().first()
       check(CategoryChats.call(hud) { !ChatTabs.shouldFilter() }) {
         "tabs never filter category chats"
@@ -315,9 +328,9 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     context.waitTicks(5)
     context.takeScreenshot("morechatting-tabs")
     context.setScreen { null }
+    // Tabs stay on off Hypixel now, so the later checks start from ALL again
     context.runOnClient<RuntimeException> {
-      ChattingConfig.hypixelOnlyChatTabs = true
-      ChatTabs.refresh()
+      ChatTabs.click(ChatTabs.tabs.single { tab -> tab.name == "ALL" }, false)
     }
   }
 
@@ -329,6 +342,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
         ChatTabs.tabs.map { tab -> tab.name }
     }
     check(CategoryChatHud.placedAll().isEmpty()) { "and hides every category chat" }
+    check(!ChattingConfig.chatTabs) { "and Chatting's Hypixel-only switch decides again" }
     mc.gui.hud.chat.addClientSystemMessage(Component.literal("[Party] Alex: off"))
     check(
       (mc.gui.hud.chat as ChatComponentAccessor).`chatting$getAllMessages`().any { m ->
