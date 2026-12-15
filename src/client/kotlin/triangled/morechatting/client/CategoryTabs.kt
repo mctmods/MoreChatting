@@ -38,7 +38,6 @@ object CategoryTabs {
     val enabled = MoreChattingConfig.enabled
     val previous = active
     val selected = ChatTabs.currentTabs.map { selectionKey(it, previous) }.toSet()
-    val selectedNames = ChatTabs.currentTabs.map { it.name }.toSet()
     active =
       MoreChattingConfig.categories
         .filter { enabled && it.enabled && appliesOn(it, server) }
@@ -54,13 +53,8 @@ object CategoryTabs {
     ChatTabs.tabs.clear()
     ChatTabs.tabs.addAll(tabs)
     ChatTabs.currentTabs.clear()
-    // Turning the mod off or on swaps categories for Chatting's tabs, which share no ids, so the
-    // open tab carries over by name
     ChatTabs.currentTabs.addAll(
-      tabs
-        .filter { selectionKey(it, active) in selected }
-        .ifEmpty { tabs.filter { it.name in selectedNames } }
-        .ifEmpty { tabs.take(1) }
+      tabs.filter { selectionKey(it, active) in selected }.ifEmpty { tabs.take(1) }
     )
     ChatTabs.refresh()
   }
