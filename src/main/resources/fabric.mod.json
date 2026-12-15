@@ -31,12 +31,12 @@
 		}
 	],
 	"depends": {
-		"fabricloader": ">=0.20.1",
-		"minecraft": "~26.3",
-		"java": ">=25",
+		"fabricloader": ">=${loader_version}",
+		"minecraft": "~${minecraft_version}",
+		"java": ">=${java_version}",
 		"fabric-api": "*",
-		"fabric-language-kotlin": "*",
-		"oneconfig": ">=1.11.1",
+		"fabric-language-kotlin": ">=${fabric_kotlin_version}",
+		"oneconfig": ">=${oneconfig_version}",
 		"chatting": ">=3.2.8"
 	},
 	"suggests": {

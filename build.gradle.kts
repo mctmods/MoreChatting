@@ -11,6 +11,7 @@ plugins {
 
 val modId = property("mod_id") as String
 val minecraftVersion = libs.versions.minecraft.get()
+val javaVersion = 25
 
 base { archivesName = modId }
 
@@ -95,15 +96,23 @@ dependencies {
 }
 
 tasks.processResources {
-  val version = version
-  inputs.property("version", version)
+  val props =
+    mapOf(
+      "version" to version,
+      "loader_version" to libs.versions.fabric.loader.get(),
+      "minecraft_version" to minecraftVersion,
+      "java_version" to javaVersion,
+      "fabric_kotlin_version" to libs.versions.fabric.language.kotlin.get(),
+      "oneconfig_version" to libs.versions.oneconfig.get(),
+    )
+  inputs.properties(props)
 
-  filesMatching("fabric.mod.json") { expand("version" to version) }
+  filesMatching("fabric.mod.json") { expand(props) }
 }
 
-tasks.withType<JavaCompile>().configureEach { options.release = 25 }
+tasks.withType<JavaCompile>().configureEach { options.release = javaVersion }
 
-kotlin { compilerOptions { jvmTarget = JvmTarget.JVM_25 } }
+kotlin { compilerOptions { jvmTarget = JvmTarget.fromTarget(javaVersion.toString()) } }
 
 java {
   withSourcesJar()
