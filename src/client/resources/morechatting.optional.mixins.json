@@ -8,6 +8,7 @@
 		"ChatScreenshotModernMixin",
 		"ChatSearchMixin",
 		"ChatTabsMixin",
+		"ChatTabsRendererMixin",
 		"ChattingConfigMixin"
 	],
 	"injectors": {
