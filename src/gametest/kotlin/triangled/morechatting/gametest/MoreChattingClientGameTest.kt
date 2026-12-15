@@ -323,10 +323,17 @@ class MoreChattingClientGameTest : FabricClientGameTest {
 
   private fun checkMasterToggle(mc: Minecraft) {
     val enabled = MoreChattingConfig.tree.getProp("enabled")!!
+    // Named like one of Chatting's own tabs, as the default categories are
+    val alexName = MoreChattingConfig.category(alex)!!.nameProp
+    alexName.set("PM")
+    ChatTabs.click(ChatTabs.tabs.single { tab -> tab.name == "PM" }, false)
     enabled.setAs(false)
     check(ChatTabs.tabs.map { tab -> tab.name } == listOf("ALL", "PARTY", "GUILD", "PM")) {
       "turning the mod off brings back Chatting's own tabs, got " +
         ChatTabs.tabs.map { tab -> tab.name }
+    }
+    check(ChatTabs.currentTabs.map { tab -> tab.name } == listOf("PM")) {
+      "and keeps the open tab open by name, got " + ChatTabs.currentTabs.map { tab -> tab.name }
     }
     check(CategoryChatHud.placedAll().isEmpty()) { "and hides every category chat" }
     mc.gui.hud.chat.addClientSystemMessage(Component.literal("[Party] Alex: off"))
@@ -342,6 +349,11 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       "and leaves every message in the main chat"
     }
     enabled.setAs(true)
+    check(ChatTabs.currentTabs.map { tab -> tab.name } == listOf("PM")) {
+      "turning it back on keeps the open tab open by name, got " +
+        ChatTabs.currentTabs.map { tab -> tab.name }
+    }
+    alexName.set("Alex")
     check(ChatTabs.tabs.map { tab -> tab.name } == listOf("ALL", "Alex")) {
       "turning it back on brings back the category tabs"
     }
