@@ -36,8 +36,7 @@ object CategoryTabs {
   fun rebuild(server: String?) {
     if (MoreChattingConfig.tree == null) return
     val enabled = MoreChattingConfig.enabled
-    val previous = active
-    val selected = ChatTabs.currentTabs.map { selectionKey(it, previous) }.toSet()
+    val selected = ChatTabs.currentTabs.map { selectionKey(it, active) }.toSet()
     active =
       MoreChattingConfig.categories
         .filter { enabled && it.enabled && appliesOn(it, server) }
