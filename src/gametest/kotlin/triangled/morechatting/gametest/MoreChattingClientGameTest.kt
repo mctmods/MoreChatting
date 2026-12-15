@@ -518,6 +518,11 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     }
     context.waitTicks(200) // until the screenshot notifications are gone
     context.takeScreenshot("morechatting-6-config")
+    // As the ALL row's switch does
+    context.runOnClient<RuntimeException> { MoreChattingConfig.allEnabledProp.set(false) }
+    context.waitTicks(5)
+    context.takeScreenshot("morechatting-6-all-off")
+    context.runOnClient<RuntimeException> { MoreChattingConfig.allEnabledProp.set(true) }
     context.runOnClient<RuntimeException> {
       @Suppress("DEPRECATION")
       OneConfigUI.open(ModConfigRoute(MoreChattingConfig.id, submenu = "categories[0]"))

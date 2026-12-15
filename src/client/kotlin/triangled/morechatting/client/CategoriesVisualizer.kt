@@ -128,6 +128,7 @@ private fun TreeList<Any?>.reorder(order: List<Any?>) {
 /** ALL is built in: it shows every message, so there is nothing to edit, move or delete. */
 @Composable
 private fun AllRow() {
+  MoreChattingConfig.version
   Row(
     Modifier.fillMaxWidth(),
     horizontalArrangement = Arrangement.spacedBy(6.dp),
