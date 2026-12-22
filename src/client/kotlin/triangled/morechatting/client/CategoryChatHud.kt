@@ -64,7 +64,7 @@ class CategoryChatHud :
 
   override fun multipleInstancesAllowed() = true
 
-  // The first default category is ALL, which only filters as a tab and has no chat to show
+  // A new chat window has no category until one is picked
   override fun showByDefault() = false
 
   // In OneConfig's HUD space, which need not match Minecraft's GUI scale
@@ -154,12 +154,9 @@ private class CategoryPicker : Visualizer {
       MoreChattingConfig.resolveCategoryIds(value).toSet(),
       categories.map { it.id },
       { ids ->
-        // At least one: an empty choice would silently fall back to the first category
-        if (ids.isNotEmpty()) {
-          value =
-            categories.map { it.id }.filter { it in ids }.joinToString(CategoryChatHud.SEPARATOR)
-          picked.set(value)
-        }
+        value =
+          categories.map { it.id }.filter { it in ids }.joinToString(CategoryChatHud.SEPARATOR)
+        picked.set(value)
       },
       label = { id -> categories.find { it.id == id }?.label.orEmpty() },
     )

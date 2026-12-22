@@ -64,10 +64,10 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
 
   fun category(id: String): CategorySlot? = categories.find { it.id == id }
 
-  /** The [chosen] categories that still exist, or the first category while none do. */
+  /** The [chosen] categories that still exist. */
   fun resolveCategoryIds(chosen: String): List<String> {
     val ids = chosen.split(CategoryChatHud.SEPARATOR).toSet()
-    return categories.filter { it.id in ids }.ifEmpty { categories.take(1) }.map { it.id }
+    return categories.filter { it.id in ids }.map { it.id }
   }
 
   @Suppress("UNCHECKED_CAST")

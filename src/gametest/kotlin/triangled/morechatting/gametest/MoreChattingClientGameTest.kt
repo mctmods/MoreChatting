@@ -181,6 +181,13 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     context.waitTicks(2) // the HUD frame picks up the new chat width before it is placed
     placeHud(context)
     context.runOnClient<RuntimeException> {
+      val hud = HudManager.instances().filterIsInstance<CategoryChatHud>().single { it.isReal }
+      check(hud.categoryIds.isEmpty() && CategoryChatHud.placedAll().isEmpty()) {
+        "a new chat window shows nothing until a category is picked, got ${hud.categoryIds}"
+      }
+      hud.chatCategory = party
+    }
+    context.runOnClient<RuntimeException> {
       // A second chat in the top right, clear of the first and of the welcome toast
       val hud =
         (HudManager.getProvider(CategoryChatHud::class.java)!!.make(null) as CategoryChatHud)
