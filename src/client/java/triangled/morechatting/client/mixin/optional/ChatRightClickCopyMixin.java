@@ -51,7 +51,6 @@ public class ChatRightClickCopyMixin {
               value = "INVOKE",
               target =
                   "Lorg/polyfrost/chatting/chat/ChatScreenshot;copyText(Ljava/util/List;Lnet/minecraft/network/chat/Component;Z)V"),
-      index = 2,
       remap = false)
   private boolean moreChatting$withFormatting(boolean formatted) {
     return moreChatting$copyFormatted;

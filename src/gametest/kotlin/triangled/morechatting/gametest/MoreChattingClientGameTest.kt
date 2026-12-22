@@ -181,13 +181,11 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     context.waitTicks(2) // the HUD frame picks up the new chat width before it is placed
     placeHud(context)
     context.runOnClient<RuntimeException> {
-      val hud = HudManager.instances().filterIsInstance<CategoryChatHud>().single { it.isReal }
-      check(hud.categoryIds.isEmpty() && CategoryChatHud.placedAll().isEmpty()) {
-        "a new chat window shows nothing until a category is picked, got ${hud.categoryIds}"
+      val first = HudManager.instances().filterIsInstance<CategoryChatHud>().single { it.isReal }
+      check(first.categoryIds.isEmpty() && CategoryChatHud.placedAll().isEmpty()) {
+        "a new chat window shows nothing until a category is picked, got ${first.categoryIds}"
       }
-      hud.chatCategory = party
-    }
-    context.runOnClient<RuntimeException> {
+      first.chatCategory = party
       // A second chat in the top right, clear of the first and of the welcome toast
       val hud =
         (HudManager.getProvider(CategoryChatHud::class.java)!!.make(null) as CategoryChatHud)
@@ -586,12 +584,6 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     }
     context.waitTicks(200) // until the screenshot notifications are gone
     context.takeScreenshot("morechatting-6-config")
-    context.input.setCursorPos(500.0, 300.0)
-    context.input.scroll(-20.0)
-    context.waitTicks(20)
-    context.takeScreenshot("morechatting-6-config-bottom")
-    context.input.scroll(20.0)
-    context.waitTicks(20)
     // As the ALL row's switch does
     context.runOnClient<RuntimeException> { MoreChattingConfig.allEnabledProp.set(false) }
     context.waitTicks(5)
