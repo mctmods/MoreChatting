@@ -22,6 +22,7 @@ import org.polyfrost.chatting.config.ChattingConfig
 import org.polyfrost.chatting.mixin.ChatComponentAccessor
 import org.polyfrost.compose.render.PolyColor
 import org.polyfrost.oneconfig.api.config.v1.ConfigManager
+import org.polyfrost.oneconfig.api.config.v1.Tree
 import org.polyfrost.oneconfig.api.config.v1.TreeList
 import org.polyfrost.oneconfig.api.hud.v1.HudManager
 import org.polyfrost.oneconfig.api.ui.v1.OneConfigUI
@@ -49,6 +50,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       checkMultiCategoryHud(context)
       checkChattingStyle(context)
       checkTabs(context)
+      context.runOnClient<RuntimeException> { checkTabColors() }
       checkCompacting(context)
       checkPeekScrolling(context)
       checkChatOpen(context)
@@ -328,6 +330,39 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     }
   }
 
+  private fun checkTabColors() {
+    fun alex(mouseX: Int = -1, mouseY: Int = -1) =
+      ChatTabsRenderer.views(mouseX, mouseY).single { it.name == "Alex" }
+    fun alexColor() = alex().textColor and 0xFFFFFF
+    fun click(name: String) = ChatTabs.click(ChatTabs.tabs.single { it.name == name }, false)
+    fun Tree.setColor(id: String, argb: Long) = getProp(id)!!.setAs(PolyColor(argb.toInt()))
+    val category = MoreChattingConfig.category(alex)!!
+    MoreChattingConfig.tree.setColor("unselectedColor", 0xFF00FFFF)
+    check(alexColor() == 0x00FFFF) { "a category uses the global tab colors by default" }
+    category.overrideColorsProp.set(true)
+    category.tree.setColor("selectedColor", 0xFF00FF00)
+    category.tree.setColor("hoveredColor", 0xFFFFFF00)
+    category.tree.setColor("unselectedColor", 0xFF0000FF)
+    category.tree.setColor("unreadColor", 0xFFFF0000)
+    check(alexColor() == 0x0000FF) { "an unselected tab has its unselected color" }
+    Minecraft.getInstance().gui.hud.chat.addClientSystemMessage(Component.literal("Alex unread"))
+    check(alexColor() == 0xFF0000) { "a message to an unselected tab marks it unread" }
+    click("Alex")
+    check(alexColor() == 0x00FF00) { "a selected tab has its selected color" }
+    val hovered = alex().let { alex(it.x + 1, it.y + 1) }
+    check(hovered.textColor and 0xFFFFFF == 0xFFFF00) { "a hovered selected tab has its color" }
+    fun allColor() = ChatTabsRenderer.views(-1, -1).single { it.name == "ALL" }.textColor
+    Minecraft.getInstance().gui.hud.chat.addClientSystemMessage(Component.literal("to ALL"))
+    check(allColor() == MoreChattingConfig.tabColors.unread) { "ALL gets unread too" }
+    click("ALL")
+    check(alexColor() == 0x0000FF) { "selecting a tab clears its unread color" }
+    Minecraft.getInstance().gui.hud.chat.addClientSystemMessage(Component.literal("[Party] Alex"))
+    check(alexColor() == 0x0000FF) { "a message kept out of the main chat leaves tabs read" }
+    category.overrideColorsProp.set(false)
+    check(alexColor() == 0x00FFFF) { "turning the override off goes back to the global colors" }
+    MoreChattingConfig.tree.setColor("unselectedColor", 0xFFA0A0A0)
+  }
+
   private fun checkMasterToggle(mc: Minecraft) {
     val enabled = MoreChattingConfig.tree.getProp("enabled")!!
     enabled.setAs(false)
@@ -483,6 +518,11 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     }
     context.waitTicks(200) // until the screenshot notifications are gone
     context.takeScreenshot("morechatting-6-config")
+    // As the ALL row's switch does
+    context.runOnClient<RuntimeException> { MoreChattingConfig.allEnabledProp.set(false) }
+    context.waitTicks(5)
+    context.takeScreenshot("morechatting-6-all-off")
+    context.runOnClient<RuntimeException> { MoreChattingConfig.allEnabledProp.set(true) }
     context.runOnClient<RuntimeException> {
       @Suppress("DEPRECATION")
       OneConfigUI.open(ModConfigRoute(MoreChattingConfig.id, submenu = "categories[0]"))

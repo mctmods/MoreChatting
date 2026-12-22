@@ -36,16 +36,18 @@ public class ChatComponentMixin {
         matches.stream().map(CategoryTabs.Active::getId).toList(),
         chat ->
             ((ChatComponentAccess) chat).moreChatting$addMessage(contents, signature, source, tag));
+    ChatComponentAccess main = (ChatComponentAccess) this;
+    GuiMessage message =
+        new GuiMessage(
+            Minecraft.getInstance().gui.hud.getGuiTicks(), contents, signature, source, tag);
+    boolean shown = main.moreChatting$getVisibleMessageFilter().test(message);
     if (matches.stream().anyMatch(CategoryTabs.Active::getRemoveFromMain)) {
       // Logged as the main chat would have, since category chats leave logging to it
-      ChatComponentAccess main = (ChatComponentAccess) this;
-      GuiMessage message =
-          new GuiMessage(
-              Minecraft.getInstance().gui.hud.getGuiTicks(), contents, signature, source, tag);
-      if (main.moreChatting$getVisibleMessageFilter().test(message)) {
-        main.moreChatting$logChatMessage(message);
-      }
+      if (shown) main.moreChatting$logChatMessage(message);
       callback.cancel();
+    } else if (shown) {
+      // Tabs only filter the main chat, so a message it doesn't show leaves them read
+      CategoryTabs.markUnread(matches);
     }
   }
 
