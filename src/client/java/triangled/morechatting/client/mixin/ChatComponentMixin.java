@@ -1,6 +1,8 @@
 package triangled.morechatting.client.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapmethod.WrapMethod;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
@@ -17,20 +19,28 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import triangled.morechatting.client.CategoryChats;
 import triangled.morechatting.client.CategoryTabs;
+import triangled.morechatting.client.ChatAnnouncer;
 
-// Priority below the default so the routing HEAD runs before ChatTweaks decorates the message
-// (timestamp, compact counter) on the main chat; each forwarded call then decorates it once, in its
-// category chat.
-@Mixin(value = ChatComponent.class, priority = 500)
+@Mixin(ChatComponent.class)
 public class ChatComponentMixin {
-  @Inject(method = "addMessage", at = @At("HEAD"), cancellable = true)
+  // Around every other hook, so ChatTweaks decorates each chat's copy (timestamp, compact counter)
+  // once and categories match the undecorated message
+  @WrapMethod(method = "addMessage")
   private void moreChatting$route(
-      Component contents,
+      Component received,
       MessageSignature signature,
       GuiMessageSource source,
       GuiMessageTag tag,
-      CallbackInfo callback) {
-    if (!CategoryChats.isMainChat(this)) return;
+      Operation<Void> original) {
+    if (!CategoryChats.isMainChat(this)) {
+      original.call(received, signature, source, tag);
+      return;
+    }
+    Component contents =
+        this instanceof ChatAnnouncer announcer
+            ? announcer.moreChatting$announce(received)
+            : received;
+    if (contents == null) return;
     List<CategoryTabs.Active> matches = CategoryTabs.matching(contents);
     CategoryChats.forEachChatShowing(
         matches.stream().map(CategoryTabs.Active::getId).toList(),
@@ -44,11 +54,11 @@ public class ChatComponentMixin {
     if (matches.stream().anyMatch(CategoryTabs.Active::getRemoveFromMain)) {
       // Logged as the main chat would have, since category chats leave logging to it
       if (shown) main.moreChatting$logChatMessage(message);
-      callback.cancel();
-    } else if (shown) {
-      // Tabs only filter the main chat, so a message it doesn't show leaves them read
-      CategoryTabs.markUnread(matches);
+      return;
     }
+    // Tabs only filter the main chat, so a message it doesn't show leaves them read
+    if (shown) CategoryTabs.markUnread(matches);
+    original.call(contents, signature, source, tag);
   }
 
   // A category chat holds a copy of a message the main chat logs

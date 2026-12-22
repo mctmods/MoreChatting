@@ -46,6 +46,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       context.waitTicks(5)
       placeHuds(context)
       checkRouting(context)
+      context.runOnClient<RuntimeException> { checkChatEvents(it, alex) }
       checkVisibleMessageFilter(context)
       checkMultiCategoryHud(context)
       checkChattingStyle(context)

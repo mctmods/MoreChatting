@@ -3,6 +3,7 @@
 	"package": "triangled.morechatting.client.mixin.optional",
 	"compatibilityLevel": "JAVA_25",
 	"client": [
+		"ChatEventMixin",
 		"ChatHoverMixin",
 		"ChatRightClickCopyMixin",
 		"ChatScreenshotMixin",
