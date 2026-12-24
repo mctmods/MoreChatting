@@ -7,6 +7,7 @@ import java.util.List;
 import java.util.function.Predicate;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.screens.ChatScreen;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.multiplayer.chat.GuiMessageSource;
 import net.minecraft.client.multiplayer.chat.GuiMessageTag;
@@ -17,9 +18,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 import triangled.morechatting.client.CategoryChats;
 import triangled.morechatting.client.CategoryTabs;
 import triangled.morechatting.client.ChatAnnouncer;
+import triangled.morechatting.client.MoreChattingConfig;
 
 @Mixin(ChatComponent.class)
 public class ChatComponentMixin {
@@ -114,6 +117,20 @@ public class ChatComponentMixin {
         && Minecraft.getInstance().gui.screen() == null) {
       CategoryChats.forEachChat(chat -> chat.scrollChat(lines));
     }
+  }
+
+  // On opening rather than closing, so a draft from before the option was turned on goes too
+  @Inject(method = "createScreen", at = @At("HEAD"))
+  private void moreChatting$dropDraft(CallbackInfoReturnable<ChatScreen> callback) {
+    if (MoreChattingConfig.INSTANCE.getDisableChatDrafts()) {
+      ((ChatComponent) (Object) this).discardDraft();
+    }
+  }
+
+  // Switching worlds reopens the same chat screen, text included, without going through a draft
+  @Inject(method = "preserveCurrentChatScreen", at = @At("HEAD"), cancellable = true)
+  private void moreChatting$closeOnWorldSwitch(CallbackInfo callback) {
+    if (MoreChattingConfig.INSTANCE.getDisableChatDrafts()) callback.cancel();
   }
 
   @Inject(method = "resetChatScroll", at = @At("RETURN"))
