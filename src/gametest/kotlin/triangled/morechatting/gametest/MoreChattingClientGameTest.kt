@@ -46,6 +46,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       context.waitTicks(5)
       placeHuds(context)
       checkRouting(context)
+      context.runOnClient<RuntimeException> { checkChatEvents(it, alex) }
       checkVisibleMessageFilter(context)
       checkMultiCategoryHud(context)
       checkChattingStyle(context)
@@ -54,6 +55,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       checkCompacting(context)
       checkPeekScrolling(context)
       checkChatOpen(context)
+      checkRightClickCopy(context)
       checkSearch(context)
       checkScreenshots(context)
       context.runOnClient<RuntimeException> { ChatSearch.close() }
@@ -179,6 +181,11 @@ class MoreChattingClientGameTest : FabricClientGameTest {
     context.waitTicks(2) // the HUD frame picks up the new chat width before it is placed
     placeHud(context)
     context.runOnClient<RuntimeException> {
+      val first = HudManager.instances().filterIsInstance<CategoryChatHud>().single { it.isReal }
+      check(first.categoryIds.isEmpty() && CategoryChatHud.placedAll().isEmpty()) {
+        "a new chat window shows nothing until a category is picked, got ${first.categoryIds}"
+      }
+      first.chatCategory = party
       // A second chat in the top right, clear of the first and of the welcome toast
       val hud =
         (HudManager.getProvider(CategoryChatHud::class.java)!!.make(null) as CategoryChatHud)
@@ -461,6 +468,65 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       }
     }
     context.takeScreenshot("morechatting-4-scrolled")
+  }
+
+  // Over the party chat, then over the main chat
+  private fun checkRightClickCopy(context: ClientGameTestContext) {
+    val alt = InputConstants.KEY_LALT
+    val control = InputConstants.KEY_LCONTROL
+    context.runOnClient<RuntimeException> {
+      ChattingConfig.rightClickCopy = true
+      ChattingConfig.rightClickCopyCtrl = true
+    }
+    for (y in listOf(150.0, 300.0)) {
+      context.input.setCursorPos(100.0, y)
+      context.waitTicks(2)
+      check(rightClickCopy(context) == null) { "right click alone copies nothing" }
+      val plain = rightClickCopy(context, control)
+      check(plain != null && "line" in plain && "§" !in plain) {
+        "Ctrl right click copies the plain message, got $plain"
+      }
+      val formatted = rightClickCopy(context, alt)
+      check(formatted == "$plain§r") {
+        "Alt right click copies the same message with formatting, got $formatted"
+      }
+    }
+    val option = MoreChattingConfig.tree.getProp("altRightClickCopy")!!
+    context.runOnClient<RuntimeException> { option.setAs(false) }
+    check(rightClickCopy(context, alt) == null) { "Alt right click can be turned off" }
+    val enabled = MoreChattingConfig.tree.getProp("enabled")!!
+    context.runOnClient<RuntimeException> {
+      option.setAs(true)
+      enabled.setAs(false)
+    }
+    check(rightClickCopy(context, control) != null) { "Chatting still copies with the mod off" }
+    check(rightClickCopy(context, alt) == null) { "but Alt right click does not" }
+    context.runOnClient<RuntimeException> {
+      enabled.setAs(true)
+      ChattingConfig.rightClickCopyCtrl = false
+    }
+    val unrestricted = rightClickCopy(context, alt)
+    check(unrestricted != null && "§" !in unrestricted) {
+      "without the shortcut key option Alt changes nothing, got $unrestricted"
+    }
+    context.runOnClient<RuntimeException> {
+      ChattingConfig.rightClickCopyCtrl = true
+      ChattingConfig.rightClickCopy = false
+    }
+    check(rightClickCopy(context, alt) == null) { "nor without right-click copying" }
+  }
+
+  /** What a right click holding [key] puts on the clipboard, or null if it leaves it alone. */
+  private fun rightClickCopy(context: ClientGameTestContext, key: Int? = null): String? {
+    val untouched = "untouched"
+    context.runOnClient<RuntimeException> { it.keyboardHandler.clipboard = untouched }
+    key?.let(context.input::holdKey)
+    context.input.pressMouse(InputConstants.MOUSE_BUTTON_RIGHT)
+    context.waitTicks(2)
+    key?.let(context.input::releaseKey)
+    return context
+      .computeOnClient<String, RuntimeException> { it.keyboardHandler.clipboard }
+      .takeIf { it != untouched }
   }
 
   // Chatting's search button, then typing into its focused search box

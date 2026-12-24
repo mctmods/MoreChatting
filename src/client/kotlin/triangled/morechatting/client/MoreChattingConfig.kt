@@ -64,10 +64,10 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
 
   fun category(id: String): CategorySlot? = categories.find { it.id == id }
 
-  /** The [chosen] categories that still exist, or the first category while none do. */
+  /** The [chosen] categories that still exist. */
   fun resolveCategoryIds(chosen: String): List<String> {
     val ids = chosen.split(CategoryChatHud.SEPARATOR).toSet()
-    return categories.filter { it.id in ids }.ifEmpty { categories.take(1) }.map { it.id }
+    return categories.filter { it.id in ids }.map { it.id }
   }
 
   @Suppress("UNCHECKED_CAST")
@@ -84,6 +84,9 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
 
   val allName: String
     get() = (tree?.getProp(ALL_NAME)?.get() as String?).orEmpty().ifBlank { "ALL" }
+
+  val altRightClickCopy: Boolean
+    get() = tree?.getProp(ALT_RIGHT_CLICK_COPY)?.get() != false
 
   class TabColors(val selected: Int, val hovered: Int, val unselected: Int, val unread: Int)
 
@@ -133,6 +136,15 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
           hidden(ALL_ENABLED, true),
           hidden(ALL_NAME, "ALL"),
         ) + colorOptions()) (option as Property<Any?>).addCallback(changed)
+      switch(
+        ALT_RIGHT_CLICK_COPY,
+        "Alt Right Click to Copy Formatting",
+        true,
+        description =
+          "Copy a chat message with its formatting codes. Needs both of Chatting's options for " +
+            "right click copying: the copy itself and the shortcut key.",
+        subcategory = "Copying",
+      )
       TreeList.of(prop)!!.addListener {
         changed()
         CategoryChats.retain(categories.map { it.id }.toSet())
@@ -270,6 +282,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
   private const val REMOVE_FROM_MAIN = "removeFromMain"
   private const val ALL_ENABLED = "allEnabled"
   private const val ALL_NAME = "allName"
+  private const val ALT_RIGHT_CLICK_COPY = "altRightClickCopy"
   private const val OVERRIDE_COLORS = "overrideColors"
   private const val TAB_COLORS = "Tab colors"
   private const val CATEGORY = "Category"
