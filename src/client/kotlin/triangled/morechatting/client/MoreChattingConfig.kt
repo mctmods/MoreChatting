@@ -88,6 +88,9 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
   val altRightClickCopy: Boolean
     get() = tree?.getProp(ALT_RIGHT_CLICK_COPY)?.get() != false
 
+  val disableChatDrafts: Boolean
+    get() = enabled && tree?.getProp(DISABLE_CHAT_DRAFTS)?.get() == true
+
   class TabColors(val selected: Int, val hovered: Int, val unselected: Int, val unread: Int)
 
   /** The tab colors of categories that don't override them, and of ALL. */
@@ -144,6 +147,15 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
           "Copy a chat message with its formatting codes. Needs both of Chatting's options for " +
             "right click copying: the copy itself and the shortcut key.",
         subcategory = "Copying",
+      )
+      switch(
+        DISABLE_CHAT_DRAFTS,
+        "Disable Chat Drafts",
+        false,
+        description =
+          "Never bring back unsent text, even when a server menu or world switch closes chat. " +
+            "Minecraft's \"Save Unsent Chats\" option only covers closing it yourself.",
+        subcategory = "Drafts",
       )
       TreeList.of(prop)!!.addListener {
         changed()
@@ -283,6 +295,7 @@ object MoreChattingConfig : Config("morechatting.json", "MoreChatting", Category
   private const val ALL_ENABLED = "allEnabled"
   private const val ALL_NAME = "allName"
   private const val ALT_RIGHT_CLICK_COPY = "altRightClickCopy"
+  private const val DISABLE_CHAT_DRAFTS = "disableChatDrafts"
   private const val OVERRIDE_COLORS = "overrideColors"
   private const val TAB_COLORS = "Tab colors"
   private const val CATEGORY = "Category"

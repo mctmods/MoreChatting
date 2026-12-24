@@ -60,6 +60,7 @@ class MoreChattingClientGameTest : FabricClientGameTest {
       checkScreenshots(context)
       context.runOnClient<RuntimeException> { ChatSearch.close() }
       context.setScreen { null }
+      checkChatDrafts(context)
     }
 
     checkConfigScreens(context)
